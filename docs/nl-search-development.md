@@ -362,6 +362,56 @@ Read the number as a yardstick for this generator, not as real-user accuracy.
 - **Contradiction check.** No row may carry mutually exclusive labels
   (e.g. `minNetArea > maxNetArea`, a district outside its subregion).
 
+### What the audit measured
+
+**Human labels.** 91 rows were labelled blind — 60 from the random block and
+31 from the abstain block — against the conventions above. The human and the
+generator agree on **91 of 91** rows: the sentences say what the generator
+intended, within the conventions we had to pin down first (under/below is an
+upper bound, a district component is typed as written, a place is a filter so
+the row is `applied`, and a bare compass word is `ambiguous` while `南區` is not).
+With no disagreements the rule of three bounds the error rate at **5.0%** on the
+random slice (3/60) and **9.7%** on abstain (3/31), which meets the ≥95% and
+≥90% gates.
+
+Two limits belong with that number. The first batch of 20 exposed five
+conventions that were then fixed, so this measures a human reading the sentences
+*under the final rules*, not an unguided reading. And the sample is 91, not the
+150 + 80 originally planned: "no observed error in 60" is what the gate needs,
+not a precise 95%.
+
+**Teacher.** The local 4B (`qwen3.5:4b` via Ollama, 4-bit, ~5 s/row) was tested
+on the same rows. The interface matters far more than the wording: it copies
+**spans** (`place: "Sai Kung"`, `maxPrice: "under 3m"`) and the harness decides
+everything else deterministically — `kind` is derived (refused → ambiguous →
+applied if any slot → ignored-only), places resolve against the gazetteer, and
+prices, areas, bands and bound roles are normalised by rule. Asking the same
+model for a finished JSON spec scored **62.6%**; the span interface scored
+**97.8%** with no change of weights.
+
+| run | rows | overall | random | abstain |
+|---|---|---|---|---|
+| tuned 91 (prompt chosen on these) | 91 | 97.8% | 96.7% | 100% |
+| **fresh 45, never used for tuning** | 45 | **93.3%** | **90.0%** | **100%** |
+
+The fresh number is the claim; the tuned one only shows the prompt had headroom.
+All three fresh failures are **term spotting**, not judgement: `800 sq ft`
+missed entirely, the partial name `south island` not recognised as a line, and
+`葵涌東涌線` — a place and a line in one unspaced token — answered `ambiguous`.
+Judgement is solved: `kind`, out-of-scope refusal and abstention were right on
+every fresh row.
+
+The conclusion is architectural, not parametric. Knowing that `東涌線` inside
+`葵涌東涌線` names a line is a gazetteer lookup; a bigger model would pay 10–20 h
+per pass and still lose that row. **The term spotter should hand the model
+candidate spans, and the model should decide which of them the sentence uses.**
+That does not break the "the lexicon's parse is never the label" rule: the
+spotter proposes spans, the model chooses, the normaliser assigns values.
+
+Two rules keep this comparison honest, and both are cheap to state and easy to
+break: exemplars in the prompt must come from rows **outside** the audit sample,
+and the tuned and fresh numbers are always reported together.
+
 ### Two district labels that no speaker produces
 
 `geo.json` is a faithful copy of HKP's hierarchy, so two of its 60 district
@@ -491,6 +541,12 @@ seeing the numbers is too late.
   today (734 estates have a pool). The unsupported vocabulary deliberately avoids
   these words so the dataset does not teach the model to discard filterable
   concepts.
+- **The teacher needs candidate spans, not more parameters.** Nine prompt
+  versions plateaued at the same residue: term spotting in unspaced Chinese
+  (`葵涌東涌線`), partial line names (`south island`) and a missed area phrase.
+  The fix is to run the deterministic spotter first and pass its candidate spans
+  to the model, which then decides which the sentence uses. Scale the teacher
+  only if that still leaves gaps.
 - **Parking (`車位`, `parking`) is not in the facility list**, so it is
   unfilterable rather than unfiltered: there is no column to filter on. A row
   naming it stays `applied` on whatever else it names, with `Ignored: parking`
