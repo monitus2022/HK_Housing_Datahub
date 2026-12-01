@@ -362,6 +362,37 @@ Read the number as a yardstick for this generator, not as real-user accuracy.
 - **Contradiction check.** No row may carry mutually exclusive labels
   (e.g. `minNetArea > maxNetArea`, a district outside its subregion).
 
+### Two district labels that no speaker produces
+
+`geo.json` is a faithful copy of HKP's hierarchy, so two of its 60 district
+labels are administrative names rather than places people name:
+
+| District | Estates | What a speaker says instead |
+|---|---|---|
+| `201006` 將軍澳市中心 | 20 of the 63 in 將軍澳 | `將軍澳` (subregion `2010`) |
+| `301502` 新界北 | the 44 North-district estates outside 上水/粉嶺 | `北區` (subregion `3015`) |
+
+The parser keeps both names exact: typing `將軍澳市中心` applies the narrower
+district filter, because the source data is the authority and the precision is
+real (20 estates, not 63). For **labelling and teacher scoring**, the parent
+subregion is an accepted alternative, and the district an accepted alternative
+for the parent. Both directions are tolerated:
+
+| Typed | Applies | Also accepted |
+|---|---|---|
+| `將軍澳市中心` | district `201006` | subregion `2010` |
+| `新界北` | district `301502` | subregion `3015` |
+
+Every other district stays an exact match. 3,878 of the 6,000 candidates plant a
+district, so a blanket "the parent is fine" rule would let a teacher collapse
+any district to its subregion and score 100% while returning the wrong filter.
+Only 273 candidates (4.5%) fall on the two tolerated pairs.
+
+The same rule does *not* extend to compass words. A bare direction (`south
+side`, `west side`, `東`, `想搵北`) is still `ambiguous`, because no area is
+named; a place whose name contains a compass word (`南區`, `港島西`, `新界北`)
+is a place.
+
 ### Teacher selection (two stages)
 
 The teacher is not fine-tuned; it only labels. So the cheap question is "which
