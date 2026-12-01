@@ -477,6 +477,25 @@ seeing the numbers is too late.
   are excluded from the margin set, which is what produces the district.
 - Place hints are capped at four and listed in gazetteer order, not ranked by
   distance. Size hints are not capped.
+- **`近地鐵` with no line is disclosed as ignored**, but the data supports a
+  filter: `estate_mtr_lines` records at least one nearby line for 1,773 of the
+  9,750 estates (18%). The MTR control is already a single select bound to
+  `mtrLine` and the `mtr` URL param, so "any line" is one extra option and one
+  branch in `matchesFilters`, not a second field. Do this before bulk training:
+  the 52 candidates that mention near-MTR need the slot planted, or the student
+  never learns the most common HK search phrase.
+- **Facilities have data but no filter.** `facilities` holds nine types
+  (clubhouse, pool, kids, sports, entertainment, catering, health & beauty,
+  recreational area, mall) with 4,268 estate links, and none of it is exposed in
+  the panel, the lexicon or the dataset. `flats with pool in 沙田` is answerable
+  today (734 estates have a pool). The unsupported vocabulary deliberately avoids
+  these words so the dataset does not teach the model to discard filterable
+  concepts.
+- **Parking (`車位`, `parking`) is not in the facility list**, so it is
+  unfilterable rather than unfiltered: there is no column to filter on. A row
+  naming it stays `applied` on whatever else it names, with `Ignored: parking`
+  disclosed — refusing would empty the page over a concept the data cannot
+  express.
 
 ## 8. Files and commands
 
