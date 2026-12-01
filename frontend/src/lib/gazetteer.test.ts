@@ -79,6 +79,19 @@ describe("place resolution", () => {
     expect(island.candidate.level).toBe("region");
   });
 
+  it("resolves the names residents use, not only the mart labels", () => {
+    // The mart calls LOHAS Park 康城; people say 日出康城.
+    const lohas = resolvePhrase("日出康城");
+    expect(lohas.kind).toBe("resolved");
+    if (lohas.kind !== "resolved") return;
+    expect(lohas.candidate.scope.districtId).toBe("201005");
+
+    const central = resolvePhrase("中環");
+    expect(central.kind).toBe("resolved");
+    if (central.kind !== "resolved") return;
+    expect(central.candidate.scope.districtId).toBe("100104");
+  });
+
   it("prefers the broader level when a label exists at two levels", () => {
     const shaTin = resolvePhrase("Sha Tin");
     expect(shaTin.kind).toBe("resolved");
