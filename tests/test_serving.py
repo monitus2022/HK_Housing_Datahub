@@ -27,6 +27,7 @@ REQUIRED_FILES = {
     "district_monthly.json.gz",
     "estate_summary.json.gz",
     "transaction_recent.json.gz",
+    "unit_recent.json.gz",
     "estate_monthly.json.gz",
     "district_price_bands.json.gz",
     "segment_summary.json",
@@ -68,6 +69,15 @@ def make_snapshot_db(path: Path) -> None:
                 mkt_type TEXT, estate_id TEXT, estate_name_en TEXT,
                 district_id TEXT, district_name_en TEXT, building_id TEXT,
                 unit_id TEXT, area REAL, net_area REAL, bedroom INTEGER
+            );
+            CREATE TABLE mart_unit_recent (
+                unit_id TEXT, estate_id TEXT, estate_name_en TEXT,
+                district_id TEXT, district_name_en TEXT, net_area REAL,
+                bedroom INTEGER, last_tx_date TEXT, last_price REAL,
+                last_net_ft_price REAL, sale_count_24m INTEGER,
+                reference_price REAL, reference_net_ft_price REAL,
+                reference_basis TEXT, comp_count INTEGER,
+                comp_from TEXT, comp_to TEXT
             );
             CREATE TABLE mart_coverage (
                 estate_id TEXT, has_market INTEGER,
@@ -153,6 +163,29 @@ def make_snapshot_db(path: Path) -> None:
                 2,
             ),
         )
+        con.execute(
+            "INSERT INTO mart_unit_recent VALUES "
+            "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                "U1",
+                "E1",
+                "Estate One",
+                "D1",
+                "District One",
+                333.0,
+                2,
+                "2025-01-16",
+                5000000.0,
+                15000.0,
+                1,
+                4995000.0,
+                15000.0,
+                "estate_bedroom_band",
+                12,
+                "2023-02-01",
+                "2025-01-16",
+            ),
+        )
         con.executemany(
             "INSERT INTO mart_coverage VALUES (?, ?, ?, ?)",
             [("E1", 1, 1, 1), ("E2", 1, 0, 0)],
@@ -212,7 +245,7 @@ def snapshot(tmp_path):
 def test_snapshot_manifest_and_files(snapshot):
     snapshot_dir, manifest = snapshot
 
-    assert manifest["schema_version"] == 8
+    assert manifest["schema_version"] == 9
     assert manifest["build_id"] == "test-build"
     assert manifest["data_through"] == {
         "transactions": "2025-01-16",
@@ -229,6 +262,7 @@ def test_snapshot_manifest_and_files(snapshot):
         "mart_district_monthly": 1,
         "mart_estate_monthly": 4,
         "mart_transaction_recent": 1,
+        "mart_unit_recent": 1,
         "mart_coverage": 2,
         "mart_district_price_bands": 1,
         "mart_segment_summary": 1,
@@ -238,6 +272,7 @@ def test_snapshot_manifest_and_files(snapshot):
         "district_monthly": "district_monthly.json.gz",
         "estate_summary": "estate_summary.json.gz",
         "transaction_recent": "transaction_recent.json.gz",
+        "unit_recent": "unit_recent.json.gz",
         "estate_monthly": "estate_monthly.json.gz",
         "district_bands": "district_price_bands.json.gz",
         "segment_summary": "segment_summary.json",
@@ -256,7 +291,7 @@ def test_snapshot_manifest_and_files(snapshot):
     assert overview["coverage"] == manifest["coverage"]
     catalog = read_json(snapshot_dir / "catalog.json")
     assert catalog["manifest"]["build_id"] == "test-build"
-    assert catalog["manifest"]["schema_version"] == 8
+    assert catalog["manifest"]["schema_version"] == 9
     assert len(read_json(snapshot_dir / "estate_summary.json.gz")) == 2
     assert len(read_json(snapshot_dir / "district_monthly.json.gz")) == 1
     assert len(read_json(snapshot_dir / "district_price_bands.json.gz")) == 1
@@ -294,6 +329,27 @@ def test_snapshot_manifest_and_files(snapshot):
             "bedroom": 2,
         }
     ]
+    unit_recent = read_json(snapshot_dir / "unit_recent.json.gz")
+    assert unit_recent == [
+        {
+            "estate_id": "E1",
+            "estate_name_en": "Estate One",
+            "district_id": "D1",
+            "district_name_en": "District One",
+            "net_area": 333.0,
+            "bedroom": 2,
+            "last_tx_date": "2025-01-16",
+            "last_price": 5000000.0,
+            "last_net_ft_price": 15000.0,
+            "sale_count_24m": 1,
+            "reference_price": 4995000.0,
+            "reference_net_ft_price": 15000.0,
+            "reference_basis": "estate_bedroom_band",
+            "comp_count": 12,
+            "comp_from": "2023-02-01",
+            "comp_to": "2025-01-16",
+        }
+    ]
     assert len(read_json(snapshot_dir / "coverage.json.gz")) == 2
 
     assert verify_snapshot(snapshot_dir) == []
@@ -324,11 +380,12 @@ def test_publish_dry_run_plans_versioned_files_and_manifest_last(snapshot):
         dry_run=True,
     )
     keys = [upload["key"] for upload in uploads]
-    assert keys[:10] == [
+    assert keys[:11] == [
         f"dashboard/{manifest['build_id']}/overview.json",
         f"dashboard/{manifest['build_id']}/district_monthly.json.gz",
         f"dashboard/{manifest['build_id']}/estate_summary.json.gz",
         f"dashboard/{manifest['build_id']}/transaction_recent.json.gz",
+        f"dashboard/{manifest['build_id']}/unit_recent.json.gz",
         f"dashboard/{manifest['build_id']}/estate_monthly.json.gz",
         f"dashboard/{manifest['build_id']}/district_price_bands.json.gz",
         f"dashboard/{manifest['build_id']}/segment_summary.json",

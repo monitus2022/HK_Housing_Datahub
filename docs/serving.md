@@ -23,6 +23,7 @@ data/serving/{build_id}/
   estate_summary.json.gz
   district_monthly.json.gz
   transaction_recent.json.gz
+  unit_recent.json.gz
   estate_monthly.json.gz
   district_price_bands.json.gz
   segment_summary.json
@@ -91,7 +92,7 @@ Content types: JSON data is `application/json`; gzip files also carry
 
 ```json
 {
-  "schema_version": 8,
+  "schema_version": 9,
   "build_id": "20261201T000000Z-example",
   "generated_at": "2026-12-01T00:00:00+00:00",
   "data_through": {
@@ -109,6 +110,7 @@ Content types: JSON data is `application/json`; gzip files also carry
     "mart_district_monthly": 19840,
     "mart_estate_monthly": 245017,
     "mart_transaction_recent": 87393,
+    "mart_unit_recent": 84798,
     "mart_coverage": 9750,
     "mart_district_price_bands": 19791,
     "mart_segment_summary": 43
@@ -118,6 +120,7 @@ Content types: JSON data is `application/json`; gzip files also carry
     "district_monthly": "district_monthly.json.gz",
     "estate_summary": "estate_summary.json.gz",
     "transaction_recent": "transaction_recent.json.gz",
+    "unit_recent": "unit_recent.json.gz",
     "estate_monthly": "estate_monthly.json.gz",
     "district_bands": "district_price_bands.json.gz",
     "segment_summary": "segment_summary.json",
@@ -136,8 +139,9 @@ The frontend should:
    `https://hk-housing-datahub.monitus.org/dashboard/{build_id}/{file}`.
 3. Load `estate_summary` and `district_monthly` eagerly for the default
    Overview. Load `transaction_recent` when the top-estates panel approaches
-   the viewport; load `estate_monthly`, `district_bands`, `segment_summary`,
-   and `catalog` when their views are opened.
+   the viewport; load `unit_recent` when the Units view is opened; load
+   `estate_monthly`, `district_bands`, `segment_summary`, and `catalog` when
+   their views are opened.
 4. Use `data_through`, `coverage`, and `row_counts` for display labels and
    freshness warnings. `data_through` covers sale and market dates; rental
    freshness is not a separate field, but rental months are included in the
@@ -156,6 +160,29 @@ gzipped for 87,393 rows). Only display columns are exported: `tx_date`, `price`,
 `district_name_en`, `area`, `net_area`, and `bedroom`. Internal join keys
 (`tx_id`, `building_id`, `unit_id`) stay in SQLite. The manifest can add further
 files without changing the existing contract.
+
+## Unit recent export
+
+`mart_unit_recent` is exported as `unit_recent.json.gz` (~3.5 MB gzipped for
+84,798 rows, one row per unit sold in the last 24 months). It carries the static
+unit attributes (`estate`, `district`, `net_area`, `bedroom`), the latest sale
+and a comparable-based reference price:
+
+| Column | Meaning |
+|---|---|
+| `last_tx_date` / `last_price` / `last_net_ft_price` | This unit's latest sale |
+| `sale_count_24m` | Sales of this unit inside the 24-month window |
+| `reference_price` | Median net-ft price of comparable sales × `net_area` |
+| `reference_net_ft_price` | The median itself |
+| `reference_basis` | `estate_bedroom_band`, `estate_band`, `district_bedroom_band`, `district_band`, or `subregion_band` |
+| `comp_count` / `comp_from` / `comp_to` | Comparable count and window (last 24 months) |
+
+Comparables use the most specific segment with at least five sales; if none has
+five, the subregion band is used and its true count is reported. `reference_price`
+is null when the unit has no usable net area or no comparable set. It is an
+estimate, not an asking price or a valuation. `unit_id`, `building_id` and
+`floor` stay in SQLite: the export identifies rows by position, and no flat
+identity is published.
 
 ## Estate monthly export
 
@@ -208,11 +235,13 @@ All include provisional flags and `NULL` suppressed values. The frontend present
 separate benchmark — never as an estate-level match. If the RVD tables are
 absent, the snapshot writes empty arrays and the panel shows an empty state.
 
-Schema 8 adds `mkt_type` to the recent-transactions export. It is optional in
-the frontend, so schema-7 snapshots still work without it. Schema 7 added the
-RVD benchmark export, schema 6 added the monthly district price bands and
-segment summary, and schema 5 added `catalog.json` and `wiki_title`. The current
-published build is schema 8; a schema-7 pointer has no sale types, so the
+Schema 9 adds `unit_recent`, the unit-grain export with reference prices, ahead
+of the Units view switch. Schema 8 adds `mkt_type` to the recent-transactions
+export. It is optional in the frontend, so schema-7 snapshots still work without
+it. Schema 7 added the RVD benchmark export, schema 6 added the monthly district
+price bands and segment summary, and schema 5 added `catalog.json` and
+`wiki_title`. The current published build is schema 8; a schema-7 pointer has no
+sale types, so the
 top-estates chart falls back to all sales. Once trailing-12-month sale-type
 coverage is at least 95%, the chart defaults to 2nd-hand/resale values. A schema-6 pointer has no RVD
 benchmarks, so that panel shows a missing-file message. A schema-5 pointer has

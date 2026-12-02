@@ -194,6 +194,11 @@ tables:
     description: Sale transactions from the last 24 months.
     grain: One row per sale transaction.
     caveats: Window is relative to the latest sale date, not today.
+  mart_unit_recent:
+    dataset: analytics_marts
+    description: Units sold in the last 24 months, with static attributes and a comparable-based reference price.
+    grain: One row per unit with a sale in the 24-month window.
+    caveats: The reference price is the median net-ft price of comparable sales in the last 24 months times the unit's net area; it is an estimate, not an asking price or valuation. Basis and comp count are included, and the estimate is null when there is no usable net area or no comparable set exists. No unit identity or floor is exported.
   mart_coverage:
     dataset: analytics_marts
     description: Estate coverage counts for buildings, units, transactions, market data, and wiki.
