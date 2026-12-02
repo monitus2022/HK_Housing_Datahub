@@ -128,14 +128,16 @@ artifact drifts.
 (`2 bedroom flat in TKO`, `3 room under 6m in Sha Tin`, `cheapest 2 bed in Kwun
 Tong`, `near the island line`, `school net 41`, `under 15k per sq ft`). Chinese
 works too: `兩房 in 大埔`, `600萬以下`, `最平`, `港島綫`, `40校網`,
-`500至700呎`, `每呎一萬五以下`. Chinese is typed
-without spaces, so `大埔兩房600萬以下` is segmented and parsed like the spaced
-form; words the segmenter does not know are reported as unrecognised. 平方米 is the same
+`500至700呎`, `每呎一萬五以下`. Chinese is typed without spaces, so
+`大埔兩房600萬以下` is segmented and parsed like the spaced form; words the
+segmenter does not know are reported as unrecognised. 平方米 is the same
 dimension in another unit, so `50至70平方米` converts to 538–753 ft² instead of
-being reported as Unrecognised. Estate names are recognised from
-the estate list the dashboard already holds (`太古城 兩房 under 6m`): the name
-becomes the text query and the other slots still apply. It is deterministic and runs in
-the browser: no network call, no model and no dependency.
+being reported as Unrecognised. `尺` is accepted as the same unit as `呎`, so
+`500至700尺` and `每尺一萬五以下` work like their `呎` forms. Estate names are
+recognised from the estate list the dashboard already holds (`太古城 兩房 under
+6m`): the name becomes the text query and the other slots still apply. It is
+deterministic and runs in the browser: no network call, no model and no
+dependency.
 
 ![One sentence becomes three filters, with every interpreted and ignored term named](../docs/assets/nl-search-applied.png)
 
@@ -154,7 +156,7 @@ silently narrow the new one — and the result area always discloses what happen
   is shown even when nothing else in the sentence applied. `新盤` (primary
   market) is one of these: the data has no new-launch flag, so it says so rather
   than pretending a recent build is a new launch.
-- A bare size is read as its decade band: `500呎` is 500–599 ft², `50平方米` is
+- A bare size is read as its decade band: `500呎` or `500尺` is 500–599 ft², `50平方米` is
   50–59 m² (538–635 ft²), and the band width follows the number's precision.
 - `new` / `新樓` applies a building-age filter of 5 years, marked `(default)`
   like a vague size. `newest` and `最新` are still sort words, not age filters.
@@ -208,9 +210,9 @@ parser. A Cloudflare Pages environment variable with the same name overrides
 it; set `VITE_FEATURE_NL_SEARCH=false` to roll back without a code change. With
 the flag off the form and the parser are tree-shaken out of the bundle, but
 `gazetteer.json` is still imported for its module-level index. With the flag on
-the feature adds about 30.13 kB raw / 9.50 kB gzipped over the flag-off
-build (420.75 kB / 124.16 kB off, 450.88 kB / 133.66 kB on, measured at head).
-The flag is a build-time rollout switch, not a code-splitting boundary.
+the feature adds about 30.21 kB raw / 9.51 kB gzipped over the flag-off build
+(420.75 kB / 124.16 kB off, 450.96 kB / 133.67 kB on, measured at head). The
+flag is a build-time rollout switch, not a code-splitting boundary.
 
 An estate name in the sentence is applied as the `q` text query, which is a
 substring match over estate names, district names and estate ids — so `太古城`

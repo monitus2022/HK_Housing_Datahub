@@ -469,9 +469,9 @@ function unitFactor(unit: string): number {
   return unit ? scale(unit) : 1;
 }
 
-// A filler between the rate marker and its amount: 每呎約2萬, 每呎大概2萬.
+// A filler between the rate marker and its amount: 每呎約2萬, 每尺大概2萬.
 const PER_FT_ABOUT = "(?:(?:約|大約|大概|around|about) ?)?";
-const PER_FT_CJK = "(?:每(?:平方|方)?呎價?|呎價)";
+const PER_FT_CJK = "(?:每(?:平方|方)?[呎尺]價?|[呎尺]價)";
 const PER_FT_EN = "(?:per (?:sq ?ft|sqft|square (?:foot|feet|ft)|ft)|psf)";
 const PER_FT_AMOUNT =
   "((?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬万]+) ?(?:萬|万|億|亿|k|m|million|mil)?)";
@@ -491,7 +491,7 @@ type PerFtPrice =
   | { kind: "unreadable"; rest: string };
 
 /**
- * "under 15k per sq ft", "每呎一萬五以下" -> a per-ft² price patch.
+ * "under 15k per sq ft", "每呎一萬五以下", "每尺一萬五以下" -> a per-ft² patch.
  *
  * This must run before the absolute-price block: otherwise `15k` becomes
  * `maxPrice = 15000`, a sale ceiling that returns nothing.
@@ -808,7 +808,7 @@ function takeCjkPrice(
 }
 
 const AREA_UNIT =
-  "(sq ?ft|sqft|square feet|ft|呎|平方呎|平方米|平米|平方公尺|sqm|m2)";
+  "(sq ?ft|sqft|square feet|ft|平方呎|平方尺|呎|尺|平方米|平米|平方公尺|sqm|m2)";
 
 /** 平方米 is the same dimension in another unit, so it converts, not falls back. */
 function toSquareFeet(raw: string, unit: string): string {
@@ -1128,7 +1128,7 @@ const CJK_LINE_TERMS = MTR_LINES.flatMap((line) =>
 
 /** Characters that can begin a slot after a place, used by the guard below. */
 const SLOT_START =
-  /^[0-9一二三四五六七八九十兩两房最校近海車連有包安清寧好名大細中港東南西北萬呎平區]/;
+  /^[0-9一二三四五六七八九十兩两房最校近海車連有包安清寧好名大細中港東南西北萬呎尺平區]/;
 
 const NO_ESTATES: readonly NlEstateName[] = [];
 const PLACE_TERM_SETS = new WeakMap<readonly NlEstateName[], Set<string>>();
@@ -1230,7 +1230,7 @@ function segmentCjk(
         const number = token
           .slice(index)
           .match(
-            /^(?:\d+(?:dot\d+)?|[零〇一二兩两三四五六七八九十百千萬億万亿]+)(?:萬|万|億|亿|呎|平方米|平米|平方公尺|房)?(?:(?:至|到)(?:\d+(?:dot\d+)?|[零〇一二兩两三四五六七八九十百千萬億万亿]+)(?:萬|万|億|亿|呎|平方米|平米|平方公尺)?)?(?:以下|以上|以內|以内)?/,
+            /^(?:\d+(?:dot\d+)?|[零〇一二兩两三四五六七八九十百千萬億万亿]+)(?:萬|万|億|亿|平方呎|平方尺|呎|尺|平方米|平米|平方公尺|房)?(?:(?:至|到)(?:\d+(?:dot\d+)?|[零〇一二兩两三四五六七八九十百千萬億万亿]+)(?:萬|万|億|亿|平方呎|平方尺|呎|尺|平方米|平米|平方公尺)?)?(?:以下|以上|以內|以内)?/,
           );
         if (number && number[0].length > 0) {
           out += ` ${number[0]} `;
@@ -1414,7 +1414,7 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
     tenancyRent ??
     consume(
       rest,
-      /(?:(?:租金|月租|租價|租賃|出租|承租|租盤|租樓|租屋|租(?!約))(?:每月|每年)?(?: ?(?:約|大約|大概|around|about))?(?: ?(?:每(?:平方|方)?呎|呎價))?(?: ?(?:約|大約|大概|around|about))?(?= |$|\d|[零〇一二兩两三四五六七八九十百千萬万]))|(?:(?:^| )(?:for rent|rent(?:al)?|lease)(?= |$))/,
+      /(?:(?:租金|月租|租價|租賃|出租|承租|租盤|租樓|租屋|租(?!約))(?:每月|每年)?(?: ?(?:約|大約|大概|around|about))?(?: ?(?:每(?:平方|方)?[呎尺]|[呎尺]價))?(?: ?(?:約|大約|大概|around|about))?(?= |$|\d|[零〇一二兩两三四五六七八九十百千萬万]))|(?:(?:^| )(?:for rent|rent(?:al)?|lease)(?= |$))/,
     );
   if (rental) {
     rest = rental.rest;
