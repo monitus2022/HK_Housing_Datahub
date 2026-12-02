@@ -43,6 +43,10 @@ describe("rent is not a sale price", () => {
       "租2萬以下 沙田",
       "租價2萬以下 沙田",
       "租金每月2萬以下 沙田",
+      "每月租金2萬以下 沙田",
+      "每年租金2萬以下 沙田",
+      "我想租金2萬以下 沙田",
+      "房租2萬以下 沙田",
     ]) {
       const spec = applied(parseQuery(text));
       expect(spec.filters.maxPrice).toBe("");

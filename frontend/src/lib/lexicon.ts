@@ -1050,11 +1050,13 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
   // "租金2萬以下" is a rent budget, not a sale price. The filters are
   // sale-only, and applying 20,000 as a sale ceiling returns nothing while
   // looking like a real filter, so the amount is disclosed and never applied.
-  // CJK markers carry no word boundary (`租金每月` is one token after
-  // segmentation), English ones need one so `rent` cannot match inside a word.
+  // Segmentation leaves unknown Chinese prefixes glued to the marker
+  // (`每月租金`, `房租`, `我想租金`), so a CJK marker needs no leading boundary;
+  // it keeps a trailing one so `租約` and `租金回報` are not matched as budgets.
+  // English markers stay token-bound so `rent` cannot match inside a word.
   const rental = consume(
     rest,
-    /(?:^| )(?:(?:租金|月租|租價|租賃|出租|承租|租盤|租樓|租屋|租)(?:每月|每年)?|for rent|rent(?:al)?|lease)(?= |$)/,
+    /(?:(?:租金|月租|租價|租賃|出租|承租|租盤|租樓|租屋|租)(?:每月|每年)?(?= |$))|(?:(?:^| )(?:for rent|rent(?:al)?|lease)(?= |$))/,
   );
   if (rental) {
     rest = rental.rest;

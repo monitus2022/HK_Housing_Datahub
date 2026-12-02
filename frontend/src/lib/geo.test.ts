@@ -80,9 +80,7 @@ describe("place resolution", () => {
     expect(resolvePlace("Tseung Kwan O")?.subregionId).toBe(tko.id);
     expect(resolvePlace("將軍澳")?.subregionId).toBe(tko.id);
 
-    const happy = DISTRICTS.find((d) =>
-      d.aliases.includes("Happy Valley"),
-    );
+    const happy = DISTRICTS.find((d) => d.aliases.includes("Happy Valley"));
     expect(happy).toBeDefined();
     expect(resolvePlace("happy valley")?.districtId).toBe(happy!.id);
 
@@ -120,5 +118,11 @@ describe("place resolution", () => {
     const scope = resolvePlace("Tsuen Wan");
     expect(scope?.subregionId).toBe(subregion!.id);
     expect(scope?.districtId).toBeUndefined();
+  });
+});
+
+describe("region aliases", () => {
+  it("resolves 港島 through the generic place resolver", () => {
+    expect(resolvePlace("港島")?.regionId).toBe("10");
   });
 });

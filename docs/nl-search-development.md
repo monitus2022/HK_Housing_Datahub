@@ -591,9 +591,11 @@ seeing the numbers is too late.
   to the model, which then decides which the sentence uses. Scale the teacher
   only if that still leaves gaps.
 - **Rent is disclosed, not applied.** `租金2萬以下` used to set a 20,000 sale
-  ceiling, the one false filter the probe found; the filters are sale-only, so a
-  rent budget is now reported and never applied. A real rent mode needs its own
-  filter and a separate price scale.
+  ceiling, the one false filter the probe found. The filters are sale-only, so a
+  rent budget is reported and never applied: `租金`, `月租`, `租價`, `租賃`,
+  `出租`, `承租`, `租盤`, `租樓`, `租屋`, bare `租` and the English
+  `rent`/`rental`/`for rent`/`lease` all consume the amount and disclose. A real
+  rent mode needs its own filter and a separate price scale.
 - **Parking (`車位`, `parking`) is not in the facility list**, so it is
   unfilterable rather than unfiltered: there is no column to filter on. A row
   naming it stays `applied` on whatever else it names, with `Ignored: parking`
