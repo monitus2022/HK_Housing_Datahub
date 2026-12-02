@@ -1010,6 +1010,25 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
     }
   }
 
+  // "租金2萬以下" is a rent budget, not a sale price. The filters are
+  // sale-only, and applying 20,000 as a sale ceiling returns nothing while
+  // looking like a real filter, so the amount is disclosed and never applied.
+  const rental = consume(
+    rest,
+    /(?:^| )(?:租金|月租|租盤|租樓|租屋|for rent|rent(?:al)?)(?= |$)/,
+  );
+  if (rental) {
+    rest = rental.rest;
+    const amount =
+      consume(
+        rest,
+        /(?:^| )(?:(?:under|below|up to|less than|over|above|at least) ?)?\$?(\d+(?:dot\d+)?) ?(m|k|million|mil)(?= |$)/,
+      ) ?? consume(rest, new RegExp(`(?:^| )(${CJK_MONEY}(?:以下|以上)?)(?= |$)`));
+    if (amount) rest = amount.rest;
+    spec.ignored.push("Rental (rent data is not filterable)");
+  }
+
+  if (!rental) {
   const cjkPrice = takeCjkPrice(rest);
   if (cjkPrice) {
     Object.assign(patch, cjkPrice.patch);
@@ -1076,6 +1095,8 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
       );
       rest = bareCjkPrice.rest;
     }
+  }
+
   }
 
   for (const entry of SORT_WORDS) {

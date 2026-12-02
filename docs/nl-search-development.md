@@ -590,6 +590,10 @@ seeing the numbers is too late.
   The fix is to run the deterministic spotter first and pass its candidate spans
   to the model, which then decides which the sentence uses. Scale the teacher
   only if that still leaves gaps.
+- **Rent is disclosed, not applied.** `租金2萬以下` used to set a 20,000 sale
+  ceiling, the one false filter the probe found; the filters are sale-only, so a
+  rent budget is now reported and never applied. A real rent mode needs its own
+  filter and a separate price scale.
 - **Parking (`車位`, `parking`) is not in the facility list**, so it is
   unfilterable rather than unfiltered: there is no column to filter on. A row
   naming it stays `applied` on whatever else it names, with `Ignored: parking`

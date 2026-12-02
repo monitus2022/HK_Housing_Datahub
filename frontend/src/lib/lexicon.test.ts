@@ -15,6 +15,24 @@ function applied(parse: NlParse) {
   return parse.spec;
 }
 
+describe("rent is not a sale price", () => {
+  it("discloses a rent budget instead of setting a sale ceiling", () => {
+    const spec = applied(parseQuery("租金2萬以下 沙田"));
+    expect(spec.filters.maxPrice).toBe("");
+    expect(spec.filters.subregionId).toBe("3017");
+    expect(spec.ignored).toContain("Rental (rent data is not filterable)");
+    expect(spec.unrecognised).toEqual([]);
+  });
+
+  it("does the same in English", () => {
+    const spec = applied(parseQuery("rent under 20k in Sha Tin"));
+    expect(spec.filters.maxPrice).toBe("");
+    expect(spec.filters.subregionId).toBe("3017");
+    expect(spec.ignored).toContain("Rental (rent data is not filterable)");
+    expect(spec.unrecognised).toEqual([]);
+  });
+});
+
 describe("one utterance, one spec", () => {
   it("reads bedrooms and a place from a natural sentence", () => {
     const spec = applied(parseQuery("2 bedroom flat in TKO"));

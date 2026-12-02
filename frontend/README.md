@@ -157,6 +157,12 @@ silently narrow the new one — and the result area always discloses what happen
   the interpretation says so: `石硤尾 · district 又一村 / 石硤尾`. That affects 23
   of 60 districts, 5,524 of 9,750 estates (57%).
 
+- A rent budget is **not** a sale price. `租金2萬以下` and `rent under 20k`
+  disclose `Rental (rent data is not filterable)` and apply no price, because the
+  filters are sale-only and a 20,000 ceiling would silently return nothing.
+- `港島` resolves to Hong Kong Island, alongside the full `香港島`; `港島西` is
+  still the district.
+
 Two limits worth knowing:
 
 - `school net 41` sets the net **name** ("Kowloon City"), because the filter
