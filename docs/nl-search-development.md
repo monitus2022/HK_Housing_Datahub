@@ -33,6 +33,7 @@ from the remainder, so leftovers are reported rather than re-matched.
 | bedrooms | `2 bed`, `3 room`, `兩房`, `六房` | `bedrooms` (`4+` above 3) |
 | area | `500-700 sq ft`, `under 600 ft`, `500至700呎`, `50至70平方米` | `minNetArea` / `maxNetArea` |
 | vague size | `small`, `middle size`, `大單位` | marked default + band hints (see §3) |
+| per-ft² price | `under 15k per sq ft`, `10k to 15k psf`, `每呎一萬五以下`, `呎價一萬五以上` | `minNetFtPrice` / `maxNetFtPrice` |
 | price | `under 6m`, `5m to 8m`, `600萬以下`, `500萬至800萬` | `minPrice` / `maxPrice` |
 | sort | `cheapest`, `most active`, `最平`, `最活躍` | `sort` |
 | unsupported | `sea view`, `quiet`, `parking`, `near MTR`, `海景`, `近地鐵` | `Ignored:` |
@@ -590,6 +591,13 @@ seeing the numbers is too late.
   The fix is to run the deterministic spotter first and pass its candidate spans
   to the model, which then decides which the sentence uses. Scale the teacher
   only if that still leaves gaps.
+- **Per-ft² price is parsed; per-square-metre is not.** `under 15k per sq ft`,
+  `psf` and `每呎`/`每平方呎`/`呎價` set the net-ft price filter, matched
+  **before** the absolute-price rule so `15k` cannot become a sale ceiling. A
+  bare rate (`15k per sq ft`, `每呎一萬五`) is disclosed without a direction,
+  like a bare `600萬`. `每平方米` stays unresolved rather than converting,
+  because the panel field is HK$/ft² and a silent unit change is worse than a
+  miss.
 - **Rent is disclosed, not applied.** `租金2萬以下` used to set a 20,000 sale
   ceiling, the one false filter the probe found. The filters are sale-only, so a
   rent budget is reported and never applied: `租金`, `月租`, `租價`, `租賃`,

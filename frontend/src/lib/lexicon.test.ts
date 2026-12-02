@@ -60,6 +60,97 @@ describe("rent is not a sale price", () => {
     expect(spec.filters.maxPrice).toBe("6000000");
     expect(spec.ignored).toEqual([]);
   });
+
+  it("discloses the leftover prefix", () => {
+    for (const [text, leftover] of [
+      ["每月租金2萬以下 沙田", "每月"],
+      ["我想租金2萬以下 沙田", "我想"],
+    ]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.maxPrice).toBe("");
+      expect(spec.unrecognised).toContain(leftover);
+      expect(spec.ignored).toContain("Rental (rent data is not filterable)");
+    }
+  });
+
+  it("does not mistake a lease word for a budget", () => {
+    for (const text of ["租約 600萬以下 沙田", "租金回報 600萬以下 沙田"]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.maxPrice).toBe("6000000");
+      expect(spec.ignored).toEqual([]);
+    }
+  });
+});
+
+describe("per-ft² price", () => {
+  it("reads an English rate before the absolute-price rule", () => {
+    const spec = applied(parseQuery("under 15k per sq ft in 沙田"));
+    expect(spec.filters.maxNetFtPrice).toBe("15000");
+    expect(spec.filters.maxPrice).toBe("");
+    expect(spec.filters.subregionId).toBe("3017");
+    expect(spec.applied).toContainEqual({
+      field: "Price/ft²",
+      value: "≤ HK$15k/ft²",
+    });
+  });
+
+  it("reads the Chinese rate forms", () => {
+    for (const text of [
+      "每呎一萬五以下 沙田",
+      "每平方呎一萬五以下 沙田",
+      "呎價一萬五以下 沙田",
+      "每呎15000以下 沙田",
+    ]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.maxNetFtPrice).toBe("15000");
+      expect(spec.filters.maxPrice).toBe("");
+      expect(spec.filters.subregionId).toBe("3017");
+    }
+  });
+
+  it("reads a rate range and a floor", () => {
+    const range = applied(parseQuery("每呎一萬五至二萬 沙田"));
+    expect(range.filters.minNetFtPrice).toBe("15000");
+    expect(range.filters.maxNetFtPrice).toBe("20000");
+
+    for (const text of [
+      "10k to 15k per sq ft in 沙田",
+      "10k-15k per sq ft in 沙田",
+    ]) {
+      const english = applied(parseQuery(text));
+      expect(english.filters.minNetFtPrice).toBe("10000");
+      expect(english.filters.maxNetFtPrice).toBe("15000");
+    }
+
+    const floor = applied(parseQuery("over 10k per sq ft in 沙田"));
+    expect(floor.filters.minNetFtPrice).toBe("10000");
+    expect(floor.filters.maxNetFtPrice).toBe("");
+  });
+
+  it("reads psf and a dollar amount", () => {
+    const spec = applied(parseQuery("below $15,000 psf in 沙田"));
+    expect(spec.filters.maxNetFtPrice).toBe("15000");
+    expect(spec.filters.maxPrice).toBe("");
+  });
+
+  it("discloses a rate with no direction", () => {
+    for (const text of ["15k per sq ft", "每呎一萬五"]) {
+      const parse = parseQuery(text);
+      expect(parse.kind).toBe("unresolved");
+      expect(parse.spec?.filters.maxNetFtPrice).toBe("");
+      expect(parse.spec?.filters.minNetFtPrice).toBe("");
+      expect(
+        parse.spec?.ignored.some((line) => line.startsWith("Per-ft² price")),
+      ).toBe(true);
+    }
+  });
+
+  it("never applies a rate when the sentence is about rent", () => {
+    const spec = applied(parseQuery("租金每呎一萬五以下 沙田"));
+    expect(spec.filters.maxNetFtPrice).toBe("");
+    expect(spec.filters.maxPrice).toBe("");
+    expect(spec.ignored).toContain("Rental (rent data is not filterable)");
+  });
 });
 
 describe("港島 shorthand", () => {
