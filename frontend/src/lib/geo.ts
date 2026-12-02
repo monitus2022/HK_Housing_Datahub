@@ -15,6 +15,8 @@ export interface GeoRegion {
   id: string;
   en: string;
   zh: string | null;
+  /** Curated spellings people actually type, e.g. 港島 for Hong Kong Island. */
+  aliases?: string[];
   estates: number;
 }
 

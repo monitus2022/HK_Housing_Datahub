@@ -92,6 +92,20 @@ describe("place resolution", () => {
     expect(central.candidate.scope.districtId).toBe("100104");
   });
 
+  it("resolves the shorthand for Hong Kong Island", () => {
+    const island = resolvePhrase("港島");
+    expect(island.kind).toBe("resolved");
+    if (island.kind !== "resolved") return;
+    expect(island.candidate.scope.regionId).toBe("10");
+    expect(island.candidate.level).toBe("region");
+
+    // 港島西 is a district and must not collapse into the new region alias.
+    const west = resolvePhrase("港島西");
+    expect(west.kind).toBe("resolved");
+    if (west.kind !== "resolved") return;
+    expect(west.candidate.scope.districtId).toBe("100102");
+  });
+
   it("prefers the broader level when a label exists at two levels", () => {
     const shaTin = resolvePhrase("Sha Tin");
     expect(shaTin.kind).toBe("resolved");

@@ -14,18 +14,23 @@
       "id": "10",
       "en": "Hong Kong Island",
       "zh": "香港島",
+      "aliases": [
+        "港島"
+      ],
       "estates": 3571
     },
     {
       "id": "20",
       "en": "Kowloon",
       "zh": "九龍",
+      "aliases": [],
       "estates": 4729
     },
     {
       "id": "30",
       "en": "New Territories",
       "zh": "新界",
+      "aliases": [],
       "estates": 1450
     }
   ],

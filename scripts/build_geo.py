@@ -35,6 +35,12 @@ REGION_ZH = {
     "New Territories": "新界",
 }
 
+# The source data has no alias field at region level either. 港島 is how people
+# say Hong Kong Island; 九龍 and 新界 are already the canonical names.
+REGION_ALIASES: dict[str, list[str]] = {
+    "Hong Kong Island": ["港島"],
+}
+
 SUBREGION_ZH = {
     "Central And Western": "中西區",
     "Eastern": "東區",
@@ -125,6 +131,7 @@ def build(db_path: Path) -> dict[str, Any]:
                 "id": region_id,
                 "en": region_en,
                 "zh": REGION_ZH.get(region_en),
+                "aliases": REGION_ALIASES.get(region_en, []),
                 "estates": 0,
             },
         )
