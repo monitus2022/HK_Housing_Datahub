@@ -19,9 +19,7 @@ describe("vocabulary", () => {
 
   it("publishes school nets with an id and at least one name", () => {
     expect(SCHOOL_NETS.length).toBeGreaterThan(30);
-    expect(
-      SCHOOL_NETS.every((net) => net.id && (net.en || net.zh)),
-    ).toBe(true);
+    expect(SCHOOL_NETS.every((net) => net.id && (net.en || net.zh))).toBe(true);
   });
 });
 
@@ -62,9 +60,10 @@ describe("place resolution", () => {
     expect(outcome.kind).toBe("ambiguous");
     if (outcome.kind !== "ambiguous") return;
     expect(outcome.via).toBe("abbreviation");
-    expect(
-      outcome.candidates.map((c) => `${c.level}:${c.id}`).sort(),
-    ).toEqual(["district:200903", "subregion:2007"]);
+    expect(outcome.candidates.map((c) => `${c.level}:${c.id}`).sort()).toEqual([
+      "district:200903",
+      "subregion:2007",
+    ]);
   });
 
   it("resolves exact English, Chinese and alias labels", () => {
@@ -98,6 +97,7 @@ describe("place resolution", () => {
     if (island.kind !== "resolved") return;
     expect(island.candidate.scope.regionId).toBe("10");
     expect(island.candidate.level).toBe("region");
+    expect(island.via).toBe("exact");
 
     // 港島西 is a district and must not collapse into the new region alias.
     const west = resolvePhrase("港島西");

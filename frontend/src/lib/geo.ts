@@ -130,6 +130,7 @@ function buildPlaceIndex(): Map<string, GeoScope> {
     const scope: GeoScope = { regionId: region.id };
     add(region.en, scope);
     add(region.zh, scope);
+    for (const alias of region.aliases ?? []) add(alias, scope);
   }
   for (const subregion of SUBREGIONS) {
     const scope: GeoScope = {
