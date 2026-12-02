@@ -121,7 +121,9 @@ asks rather than choosing between Tsuen Wan and Tuen Mun, and `shenzhen` is
 refused rather than fuzzily matched to a Hong Kong estate. Neighbourhoods inside
 a district resolve through curated aliases (`葵芳` → Kwai Chung, `堅尼地城` →
 Hong Kong West), and a station suffix resolves to its district or subregion
-(`奧運站` → Olympic, `沙田站` → Sha Tin). `近奧運站` and `near Olympic station`
+(`奧運站` → Olympic, `沙田站` → Sha Tin). Estates carry no sub-district field,
+so a neighbourhood filters the whole district and the interpretation says so:
+`葵芳 · within Kwai Chung district`. `近奧運站` and `near Olympic station`
 are disclosed rather than guessed, because the snapshot records MTR line
 membership, not station distance. One place applies per sentence; additional
 places are consumed and listed as ignored. `make gazetteer` regenerates `src/lib/gazetteer.json` from the estate mart plus
@@ -231,8 +233,8 @@ parser. A Cloudflare Pages environment variable with the same name overrides
 it; set `VITE_FEATURE_NL_SEARCH=false` to roll back without a code change. With
 the flag off the form and the parser are tree-shaken out of the bundle, but
 `gazetteer.json` is still imported for its module-level index. With the flag on
-the feature adds about 31.78 kB raw / 10.09 kB gzipped over the flag-off
-build (427.65 kB / 126.34 kB off, 459.43 kB / 136.43 kB on, measured at head).
+the feature adds about 32.43 kB raw / 10.22 kB gzipped over the flag-off
+build (429.36 kB / 126.47 kB off, 461.79 kB / 136.69 kB on, measured at head).
 The flag is a build-time rollout switch, not a code-splitting boundary.
 
 An estate name in the sentence is applied as the `q` text query, which is a

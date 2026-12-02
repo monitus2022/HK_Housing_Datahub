@@ -582,9 +582,13 @@ seeing the numbers is too late.
   distance. Size hints are not capped.
 - **Neighbourhoods and station names are aliases, not new districts.** `葵芳`
   and `荔景` map to Kwai Chung (`301201`); `堅尼地城` maps to Hong Kong West
-  (`100102`); `半山` spans Mid-Levels Central and West and asks with hints;
+  (`100102`); `半山` spans Mid-Levels Central and West and asks with hints.
   `奧運站` resolves to the Olympic district (`200505`); a subregion base such as
-  `沙田站` resolves to the subregion. The English district
+  `沙田站` resolves to the subregion. Because estates carry no sub-district
+  field, a neighbourhood filters the whole district; curated sub-area aliases
+  are recorded in `geo.json` as `neighbourhoodAliases`, and the applied slot
+  says `葵芳 · within Kwai Chung district` rather than presenting the district
+  as the typed place. The English district
   label `North` is shadowed by the direction word, so that district is reached
   as `新界北` or `North District`. A named station with
   `近`/`near` is disclosed because the snapshot records MTR **line** membership,

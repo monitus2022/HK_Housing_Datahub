@@ -1363,6 +1363,71 @@ describe("Chinese belongs to v1, not to the model", () => {
     expect(spec.filters.maxPrice).toBe("8000000");
   });
 
+  it("discloses that a neighbourhood filters its whole district", () => {
+    const kwaiFong = applied(parseQuery("葵芳 300萬以下"));
+    expect(kwaiFong.filters.districtId).toBe("301201");
+    expect(
+      kwaiFong.applied.find((slot) => slot.field === "Location")?.value,
+    ).toBe("葵芳 · within Kwai Chung district (葵涌)");
+
+    const laiKing = applied(parseQuery("荔景 3房 500-600萬"));
+    expect(
+      laiKing.applied.find((slot) => slot.field === "Location")?.value,
+    ).toBe("荔景 · within Kwai Chung district (葵涌)");
+    expect(laiKing.filters.minPrice).toBe("5000000");
+    expect(laiKing.filters.maxPrice).toBe("6000000");
+
+    // The district's own name needs no "within" note.
+    expect(
+      applied(parseQuery("葵涌")).applied.find(
+        (slot) => slot.field === "Location",
+      )?.value,
+    ).toBe("Kwai Chung · 葵涌");
+  });
+
+  it("reads a hyphen range with the unit written once", () => {
+    for (const text of [
+      "500-600萬",
+      "500–600萬",
+      "500~600萬",
+      "五百-六百萬",
+    ]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.minPrice).toBe("5000000");
+      expect(spec.filters.maxPrice).toBe("6000000");
+      expect(spec.unrecognised).toEqual([]);
+      expect(spec.ignored).toEqual([]);
+    }
+  });
+
+  it("honours a direction written after a dashed range", () => {
+    const ceiling = applied(parseQuery("500-600萬以下"));
+    expect(ceiling.filters.minPrice).toBe("");
+    expect(ceiling.filters.maxPrice).toBe("6000000");
+    const floor = applied(parseQuery("500至600萬以上"));
+    expect(floor.filters.minPrice).toBe("5000000");
+    expect(floor.filters.maxPrice).toBe("");
+  });
+
+  it("keeps a hyphen price range beside bedrooms and a place", () => {
+    const spec = applied(parseQuery("荔景 3房 500-600萬"));
+    expect(spec.filters.bedrooms).toBe("3");
+    expect(spec.filters.minPrice).toBe("5000000");
+    expect(spec.filters.maxPrice).toBe("6000000");
+    expect(spec.filters.districtId).toBe("301201");
+    expect(spec.unrecognised).toEqual([]);
+    expect(spec.ignored).toEqual([]);
+  });
+
+  it("does not turn a space-separated pair into a range", () => {
+    // "2 500萬" is not "2萬–500萬": without a written separator the numbers
+    // stay unreadable rather than inventing a range.
+    const spec = applied(parseQuery("2 500萬 沙田"));
+    expect(spec.filters.minPrice).toBe("");
+    expect(spec.filters.maxPrice).toBe("");
+    expect(spec.unrecognised).toContain("2");
+  });
+
   it("reads the spoken range and floor variants", () => {
     expect(applied(parseQuery("500萬到800萬")).filters.minPrice).toBe(
       "5000000",

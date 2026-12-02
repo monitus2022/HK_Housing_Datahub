@@ -19,6 +19,7 @@
  */
 import { EMPTY_ESTATE_FILTERS, type EstateFilters } from "./filters";
 import type { SortKey } from "./estates";
+import { isNeighbourhoodAlias } from "./geo";
 import { DEFAULT_SEARCH_STATE, type SearchState } from "./searchState";
 import {
   CJK_PLACE_TERMS,
@@ -757,12 +758,15 @@ function takePerFtPrice(rest: string): PerFtPrice | null {
 function takeCjkPrice(
   rest: string,
 ): { rest: string; patch: Partial<NlFilters>; label: string } | null {
-  // "500至700萬": the unit is written once, at the end of the range.
+  // "500至700萬" or "500-700萬": the unit is written once, at the end of the
+  // range. parseQuery rewrites a numeric "-"/"~" before a CJK unit to 至, so
+  // this only has to read the spoken separator.
   const shared = consume(
     rest,
     new RegExp(
       `(?:^| )((?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬億万亿]+)) ?(?:至|到) ?` +
-        `((?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬億万亿]+))(萬|万|億|亿)(?= |$)`,
+        `((?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬億万亿]+))(萬|万|億|亿)` +
+        `(以下|或以下|以內|以内|樓下|楼下|以上|或以上|起)?(?= |$)`,
     ),
   );
   if (shared) {
@@ -775,6 +779,23 @@ function takeCjkPrice(
     if (low !== null && high !== null && low <= high) {
       const minimum = String(Math.round(low * factor));
       const maximum = String(Math.round(high * factor));
+      const direction = shared.match[4] ?? "";
+      // "500-600萬以下" repeats the upper bound; honour the direction instead
+      // of applying the lower one too, which would contradict 以下.
+      if (/以下|以內|以内|樓下|楼下/.test(direction)) {
+        return {
+          rest: shared.rest,
+          patch: { maxPrice: maximum },
+          label: `≤ ${moneyLabel(maximum)}`,
+        };
+      }
+      if (/以上|起/.test(direction)) {
+        return {
+          rest: shared.rest,
+          patch: { minPrice: minimum },
+          label: `≥ ${moneyLabel(minimum)}`,
+        };
+      }
       return {
         rest: shared.rest,
         patch: { minPrice: minimum, maxPrice: maximum },
@@ -1290,7 +1311,14 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
       text
         .normalize("NFKC")
         .replace(/(\d),(?=\d{3}(?!\d))/g, "$1")
-        .replace(/(\d)\.(\d)/g, "$1dot$2"),
+        .replace(/(\d)\.(\d)/g, "$1dot$2")
+        // "500-600萬" is a written range, but normalisation would turn the
+        // dash into a space and leave two unreadable numbers. Keep the intent
+        // by reading the dash as 至 when a CJK money unit follows.
+        .replace(
+          /([\d零〇一二兩两三四五六七八九十百千萬億万亿])\s*[-–—~～]\s*(?=[\d零〇一二兩两三四五六七八九十百千萬億万亿]+(?:萬|万|億|亿))/g,
+          "$1至",
+        ),
     ),
     options.estates,
   );
@@ -1821,9 +1849,10 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
     // district, so say which one: the chip would otherwise promise a narrower
     // result set than the query can produce.
     const typedSpan = placed?.span ?? fuzzyPhrase;
+    const typedRaw = typedSpan?.trim() ?? "";
     const typed =
-      typedSpan && candidate.label.includes(" / ")
-        ? componentOf(candidate.label, typedSpan)
+      typedRaw && candidate.label.includes(" / ")
+        ? componentOf(candidate.label, typedRaw)
         : "";
     // One geo label ships with a double space before its slash.
     const district = (
@@ -1832,11 +1861,22 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
     // 中上環 is the Chinese label of "Sheung Wan / Central": the component and
     // the district are the same word, so a suffix would only repeat it.
     const newsworthy = typed !== "" && normalise(typed) !== normalise(district);
+    // A neighbourhood such as 葵芳 resolves to its district because estates
+    // carry no sub-district field. Say the filter is the whole district rather
+    // than silently replacing the place the user typed.
+    const neighbourhood =
+      candidate.level === "district" &&
+      typedRaw !== "" &&
+      isNeighbourhoodAlias(candidate.id, typedRaw);
     spec.applied.push({
       field: "Location",
-      value: newsworthy
-        ? `${typed} · district ${district}`
-        : `${candidate.label}${candidate.zh ? ` · ${candidate.zh}` : ""}`,
+      value: neighbourhood
+        ? `${typedRaw} · within ${candidate.label} district${
+            candidate.zh ? ` (${candidate.zh})` : ""
+          }`
+        : newsworthy
+          ? `${typed} · district ${district}`
+          : `${candidate.label}${candidate.zh ? ` · ${candidate.zh}` : ""}`,
     });
   } else if (ambiguous) {
     const label = direction
