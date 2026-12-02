@@ -33,11 +33,7 @@ import {
 export type PlaceLevel = "region" | "subregion" | "district";
 
 export type ResolutionVia =
-  | "exact"
-  | "abbreviation"
-  | "area"
-  | "direction"
-  | "fuzzy";
+  "exact" | "abbreviation" | "area" | "direction" | "fuzzy";
 
 export interface PlaceCandidate {
   level: PlaceLevel;
@@ -85,9 +81,7 @@ export function normalise(text: string): string {
   // NFKC first: a fullwidth "＆" from a Chinese IME only becomes "&" after
   // normalisation, so replacing before it would let the punctuation strip
   // swallow the conjunction.
-  return normalisePlace(
-    text.normalize("NFKC").replace(/[&＆]/g, " and "),
-  );
+  return normalisePlace(text.normalize("NFKC").replace(/[&＆]/g, " and "));
 }
 
 function candidateFor(level: PlaceLevel, id: string): PlaceCandidate | null {
@@ -241,7 +235,8 @@ const AREAS = new Map<string, PlaceCandidate[]>(
 
 const DIRECTIONS = new Map<string, Map<string, string[]>>();
 for (const cell of raw.directions) {
-  const byRegion = DIRECTIONS.get(cell.direction) ?? new Map<string, string[]>();
+  const byRegion =
+    DIRECTIONS.get(cell.direction) ?? new Map<string, string[]>();
   byRegion.set(cell.regionId, cell.subregionIds);
   DIRECTIONS.set(cell.direction, byRegion);
 }
@@ -268,8 +263,7 @@ function collapse(candidates: PlaceCandidate[]): PlaceCandidate[] {
   return unique.filter(
     (candidate) =>
       !unique.some(
-        (other) =>
-          other !== candidate && isDescendant(candidate, other),
+        (other) => other !== candidate && isDescendant(candidate, other),
       ),
   );
 }
@@ -374,18 +368,18 @@ function fuzzy(term: string): PlaceOutcome {
 }
 
 const CJK_DIRECTIONS: Record<string, string> = {
-  "東": "east",
-  "南": "south",
-  "西": "west",
-  "北": "north",
+  東: "east",
+  南: "south",
+  西: "west",
+  北: "north",
 };
 
 /** 港島 is how people write the island; the geo label is 香港島. */
 const CJK_REGION_ALIASES: Record<string, string> = {
-  "港島": "香港島",
-  "香港島": "香港島",
-  "九龍": "九龍",
-  "新界": "新界",
+  港島: "香港島",
+  香港島: "香港島",
+  九龍: "九龍",
+  新界: "新界",
 };
 
 /** 東, or 港島東 with the region first — Chinese has no space to split on. */
@@ -493,13 +487,15 @@ export function resolvePhrase(
   const exact = PLACE_INDEX.get(term);
   if (exact) return { kind: "resolved", candidate: exact, via: "exact" };
 
-  // "奧運站" is the station inside the Olympic district. Only strip the suffix
-  // when the base is a district: 香港站 must not become the whole HK region.
+  // "奧運站" is the station inside the Olympic district. Strip the suffix only
+  // when the base is a district or subregion: 香港站 must not become the whole
+  // HK region, and an unknown station must not fuzzy-match something else.
   if (term.endsWith("站") && term.length > 2) {
     const station = PLACE_INDEX.get(term.slice(0, -1));
-    if (station?.level === "district") {
+    if (station && station.level !== "region") {
       return { kind: "resolved", candidate: station, via: "exact" };
     }
+    return { kind: "unresolved", term };
   }
 
   return fuzzy(term);

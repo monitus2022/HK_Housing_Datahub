@@ -6,7 +6,7 @@
     "regions": 3,
     "subregions": 20,
     "districts": 60,
-    "district_aliases": 200,
+    "district_aliases": 201,
     "missing_zh": []
   },
   "regions": [
@@ -688,7 +688,8 @@
         "Sheung Wan",
         "中上環",
         "中環",
-        "上環"
+        "上環",
+        "香港站"
       ]
     },
     {

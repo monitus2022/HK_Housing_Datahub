@@ -178,16 +178,27 @@ describe("neighbourhood and station aliases", () => {
     ]);
   });
 
-  it("reads a station suffix as its underlying district", () => {
+  it("reads a station suffix as its underlying place", () => {
     for (const [term, districtId] of [
       ["奧運站", "200505"],
       ["葵芳站", "301201"],
+      ["香港站", "100104"],
     ] as const) {
       const outcome = resolvePhrase(term);
       expect(outcome.kind).toBe("resolved");
       if (outcome.kind !== "resolved") continue;
       expect(outcome.candidate.scope.districtId).toBe(districtId);
     }
+    // A subregion base is still a place, not a region.
+    const shaTin = resolvePhrase("沙田站");
+    expect(shaTin.kind).toBe("resolved");
+    if (shaTin.kind === "resolved") {
+      expect(shaTin.candidate.scope.subregionId).toBe("3017");
+    }
+  });
+
+  it("does not fuzzy-match an unknown station", () => {
+    expect(resolvePhrase("xx站").kind).toBe("unresolved");
   });
 });
 

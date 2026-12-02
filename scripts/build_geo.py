@@ -78,7 +78,7 @@ GROUP BY 1, 2, 3, 4, 5, 6, 7
 # "/" split cannot recover them. 中上環 covers both 中環 and 上環. Likewise the
 # mart calls LOHAS Park 康城 while residents and agents say 日出康城.
 CURATED_ALIASES: dict[str, list[str]] = {
-    "100104": ["中環", "上環"],
+    "100104": ["中環", "上環", "香港站"],
     "201005": ["日出康城"],
     # Neighbourhoods people type that sit inside a district but are not in any
     # district label. Ambiguous ones (半山 spans two Mid-Levels districts) live
