@@ -93,6 +93,22 @@ describe("filterTransactions", () => {
     ).toHaveLength(1);
   });
 
+  it("matches a Chinese estate name from the estate summary", () => {
+    const lookup = new Map([
+      ["E-Alpha Court", estate({ estate_name_zh: "太古城" })],
+    ]);
+    expect(
+      filterTransactions(
+        rows,
+        { ...EMPTY_FILTERS, query: "太古城" },
+        lookup,
+      ),
+    ).toHaveLength(1);
+    expect(
+      filterTransactions(rows, { ...EMPTY_FILTERS, query: "太古城" }),
+    ).toHaveLength(0);
+  });
+
   it("filters by district and inclusive date range", () => {
     expect(
       filterTransactions(rows, { ...EMPTY_FILTERS, districtId: "A" }),
@@ -329,7 +345,8 @@ describe("specToTransactionFilters", () => {
       parseQuery("cheapest 2 bed in TKO").spec!,
     );
     expect(cheap.state.sortKey).toBe("price");
-    expect(cheap.state.direction).toBe("desc");
+    // "Cheapest first" means ascending price.
+    expect(cheap.state.direction).toBe("asc");
 
     const active = specToTransactionFilters(
       parseQuery("most active in TKO").spec!,

@@ -54,6 +54,8 @@ interface Props {
   onSeedConsumed: () => void;
   /** True when a legacy unit-filter link was routed here. */
   legacyNotice: boolean;
+  /** Called once the notice has been shown for this load. */
+  onLegacyNoticeConsumed: () => void;
 }
 
 function rangeLabel(
@@ -75,6 +77,7 @@ export function UnitsSearch({
   seed,
   onSeedConsumed,
   legacyNotice,
+  onLegacyNoticeConsumed,
 }: Props) {
   const initial = useMemo(
     () => transactionStateFromParams(window.location.search),
@@ -94,6 +97,13 @@ export function UnitsSearch({
   const [nlParse, setNlParse] = useState<NlParse | null>(null);
   const [notice, setNotice] = useState(legacyNotice);
   const seedNonce = useRef<number | null>(null);
+
+  // The notice belongs to the load that carried the legacy link. Tell App once
+  // it is on screen so returning to Units later does not repeat it.
+  useEffect(() => {
+    if (legacyNotice) onLegacyNoticeConsumed();
+  }, []);
+
   const deferredQuery = useDeferredValue(filters.query);
   const filterCount = activeTransactionFilterCount(filters);
 

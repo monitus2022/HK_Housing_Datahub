@@ -167,7 +167,17 @@ export function filterTransactions(
       }
     }
     if (!needle) return true;
-    return [row.estate_name_en, row.district_name_en, row.estate_id]
+    // Sale rows only carry English labels; join the loaded estate summary so a
+    // Chinese estate name from the parser (太古城) still finds its rows.
+    const estate = estateById?.get(row.estate_id);
+    return [
+      row.estate_name_en,
+      estate?.estate_name_en,
+      estate?.estate_name_zh,
+      row.district_name_en,
+      estate?.district_name_zh,
+      row.estate_id,
+    ]
       .join(" ")
       .toLowerCase()
       .includes(needle);
@@ -407,7 +417,9 @@ export function specToTransactionFilters(spec: NlSpec): {
       direction = "asc";
       break;
     case "latest_price":
+      // "Cheapest first" is the parser label; ascending price is the match.
       sortKey = "price";
+      direction = "asc";
       break;
     case "latest_tx_date":
       sortKey = "date";

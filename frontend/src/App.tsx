@@ -120,8 +120,6 @@ export default function App() {
   // reload lands on the same tab.
   useEffect(() => {
     if (!initialView.current) return;
-    // The notice explains this load only; returning to Units later is normal.
-    setLegacyUnitLink(false);
     const next = withViewParam(
       window.location.search,
       initialView.current.view,
@@ -184,7 +182,9 @@ export default function App() {
     initialEstateId.current = null;
     const match = data.estates.find((estate) => estate.estate_id === estateId);
     if (match) {
-      changeView("search");
+      // A drawer opened from a unit row keeps the Units tab; every other deep
+      // link opens the estate in Estates.
+      if (initialView.current?.view !== "units") changeView("search");
       setSelected(match);
     } else {
       window.history.replaceState(
@@ -403,6 +403,7 @@ export default function App() {
                   seed={unitSeed}
                   onSeedConsumed={() => setUnitSeed(null)}
                   legacyNotice={legacyUnitLink}
+                  onLegacyNoticeConsumed={() => setLegacyUnitLink(false)}
                 />
               ) : null}
               {view === "catalogue" ? (

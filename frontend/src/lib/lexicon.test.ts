@@ -1383,6 +1383,18 @@ describe("Chinese belongs to v1, not to the model", () => {
         (slot) => slot.field === "Location",
       )?.value,
     ).toBe("Kwai Chung · 葵涌");
+
+    // Nor does an abbreviation or the North disambiguation.
+    expect(
+      applied(parseQuery("TKO")).applied.find(
+        (slot) => slot.field === "Location",
+      )?.value,
+    ).toBe("Tseung Kwan O · 將軍澳");
+    expect(
+      applied(parseQuery("North District")).applied.find(
+        (slot) => slot.field === "Location",
+      )?.value,
+    ).toBe("North · 新界北");
   });
 
   it("reads a hyphen range with the unit written once", () => {
@@ -1391,10 +1403,15 @@ describe("Chinese belongs to v1, not to the model", () => {
       "500–600萬",
       "500~600萬",
       "五百-六百萬",
+      "500-600 萬",
+      "500 - 600 萬",
+      "500.5-600.5萬",
     ]) {
       const spec = applied(parseQuery(text));
-      expect(spec.filters.minPrice).toBe("5000000");
-      expect(spec.filters.maxPrice).toBe("6000000");
+      const low = text.startsWith("500.5") ? "5005000" : "5000000";
+      const high = text.startsWith("500.5") ? "6005000" : "6000000";
+      expect(spec.filters.minPrice).toBe(low);
+      expect(spec.filters.maxPrice).toBe(high);
       expect(spec.unrecognised).toEqual([]);
       expect(spec.ignored).toEqual([]);
     }

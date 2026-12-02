@@ -765,7 +765,7 @@ function takeCjkPrice(
     rest,
     new RegExp(
       `(?:^| )((?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬億万亿]+)) ?(?:至|到) ?` +
-        `((?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬億万亿]+))(萬|万|億|亿)` +
+        `((?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬億万亿]+))\\s*(萬|万|億|亿)` +
         `(以下|或以下|以內|以内|樓下|楼下|以上|或以上|起)?(?= |$)`,
     ),
   );
@@ -1316,7 +1316,7 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
         // dash into a space and leave two unreadable numbers. Keep the intent
         // by reading the dash as 至 when a CJK money unit follows.
         .replace(
-          /([\d零〇一二兩两三四五六七八九十百千萬億万亿])\s*[-–—~～]\s*(?=[\d零〇一二兩两三四五六七八九十百千萬億万亿]+(?:萬|万|億|亿))/g,
+          /([\d零〇一二兩两三四五六七八九十百千萬億万亿])\s*[-–—~～]\s*(?=(?:\d+(?:dot\d+)?|[零〇一二兩两三四五六七八九十百千萬億万亿]+)\s*(?:萬|万|億|亿))/g,
           "$1至",
         ),
     ),
