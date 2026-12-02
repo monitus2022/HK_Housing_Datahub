@@ -9,7 +9,7 @@ Inputs:
 
 - ``frontend/src/lib/geo.json``       region -> subregion -> district
 - ``frontend/src/lib/gazetteer.json`` MTR lines, school nets, abbreviations,
-                                      direction cells, out-of-scope places
+                                      areas, direction cells, out-of-scope places
 - ``data/agency/agency_data.db``      read-only, only for line/net co-occurrence
 
 The third input is what keeps "South Island Line in Tung Chung" out of the bulk.

@@ -15,7 +15,7 @@ text-to-SQL and no backend:
 - the sentence parser is deterministic and is bundled only when
   `VITE_FEATURE_NL_SEARCH=true`; production builds set it in
   `frontend/.env.production`, and a flag-off build tree-shakes it out (the
-  gazetteer index remains, about 1.4 kB gzipped);
+  gazetteer index remains, about 1.7 kB gzipped);
 - the user must get exactly what they asked for in the output dataset, or be
   told what could not be represented — never a quiet approximation.
 
@@ -41,7 +41,7 @@ from the remainder, so leftovers are reported rather than re-matched.
 | MTR line | `island line`, `tko line`, `港島綫`, `東鐵線` | `mtrLine` |
 | school net | `school net 41`, `校網 41`, `41校網` | `schoolNet` (by name — see §7) |
 | estate | `太古城`, `Taikoo Shing`, `Mei Foo Sun Chuen` | text query, combined with the other slots |
-| place | `TKO`, `KT`, `Sha Tin`, `east`, `港島東` | region / subregion / district |
+| place | `TKO`, `KT`, `Sha Tin`, `葵芳`, `奧運站`, `east`, `港島東` | region / subregion / district |
 | building age | `new`, `new build`, `newly built`, `新樓` | `maxBuildingAge = 5` (marked default) |
 
 Estate names are matched against the estates the dashboard already loads, so
@@ -314,10 +314,10 @@ nets at random; `--no-correlation` generates anyway and marks the report
 
 A 6,000-row run yields 6,000 unique texts (no duplicates): 54.5% English, 30.6%
 Chinese, 14.9% mixed; 50–61 rows per MTR line, 30–43 per school-net name, 92–99
-per sort key, 61–81 per place scope, 531–553 per bedroom value, 215 rows carrying
-a building age, and 877 area rows (139 of them in 呎 or 平方米), with every one of
-the 77 scopes present. 45.5% of rows contain Chinese: every Chinese row, plus
-every mixed row, because each mixed row carries a Chinese place.
+per sort key, roughly 60–80 per place scope, 531–553 per bedroom value, 215 rows
+carrying a building age, and 877 area rows (139 of them in 呎 or 平方米), with
+every one of the 78 scopes present. 45.5% of rows contain Chinese: every Chinese
+row, plus every mixed row, because each mixed row carries a Chinese place.
 
 The candidate mix is deliberately place-heavy: the place-carrying families carry
 0.83 of the sampling weight, but **92.1% of emitted rows** carry a location
@@ -572,6 +572,16 @@ seeing the numbers is too late.
   are excluded from the margin set, which is what produces the district.
 - Place hints are capped at four and listed in gazetteer order, not ranked by
   distance. Size hints are not capped.
+- **Neighbourhoods and station names are aliases, not new districts.** `葵芳`
+  and `荔景` map to Kwai Chung (`301201`); `堅尼地城` maps to Hong Kong West
+  (`100102`); `半山` spans Mid-Levels Central and West and asks with hints;
+  `奧運站` resolves to the Olympic district (`200505`); a subregion base such as
+  `沙田站` resolves to the subregion. The English district
+  label `North` is shadowed by the direction word, so that district is reached
+  as `新界北` or `North District`. A named station with
+  `近`/`near` is disclosed because the snapshot records MTR **line** membership,
+  not station distance. One place applies per sentence: additional place terms
+  are consumed and reported as ignored, not silently applied or dropped.
 - **`近地鐵` with no line is disclosed as ignored**, but the data supports a
   filter: `estate_mtr_lines` records at least one nearby line for 1,773 of the
   9,750 estates (18%). The MTR control is already a single select bound to

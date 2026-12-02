@@ -7,6 +7,7 @@ import {
   normalise,
   resolvePhrase,
 } from "./gazetteer";
+import { DISTRICTS, SUBREGIONS } from "./geo";
 
 describe("vocabulary", () => {
   it("publishes every MTR line with a name", () => {
@@ -148,6 +149,97 @@ describe("place resolution", () => {
   it("does not fuzzy-match nonsense", () => {
     expect(resolvePhrase("qwepoiqwepoi").kind).toBe("unresolved");
     expect(resolvePhrase("").kind).toBe("unresolved");
+  });
+});
+
+describe("neighbourhood and station aliases", () => {
+  it("resolves a neighbourhood inside an existing district", () => {
+    for (const [term, districtId] of [
+      ["葵芳", "301201"],
+      ["荔景", "301201"],
+      ["堅尼地城", "100102"],
+      ["大圍", "301702"],
+      ["數碼港", "100303"],
+    ] as const) {
+      const outcome = resolvePhrase(term);
+      expect(outcome.kind).toBe("resolved");
+      if (outcome.kind !== "resolved") continue;
+      expect(outcome.candidate.scope.districtId).toBe(districtId);
+    }
+  });
+
+  it("asks about 半山 instead of guessing a Mid-Levels district", () => {
+    const outcome = resolvePhrase("半山");
+    expect(outcome.kind).toBe("ambiguous");
+    if (outcome.kind !== "ambiguous") return;
+    expect(outcome.via).toBe("area");
+    expect(outcome.candidates.map((candidate) => candidate.id).sort()).toEqual([
+      "100101",
+      "100103",
+    ]);
+  });
+
+  it("reads a station suffix as its underlying place", () => {
+    for (const [term, districtId] of [
+      ["奧運站", "200505"],
+      ["葵芳站", "301201"],
+      ["香港站", "100104"],
+    ] as const) {
+      const outcome = resolvePhrase(term);
+      expect(outcome.kind).toBe("resolved");
+      if (outcome.kind !== "resolved") continue;
+      expect(outcome.candidate.scope.districtId).toBe(districtId);
+    }
+    // A subregion base is still a place, not a region.
+    const shaTin = resolvePhrase("沙田站");
+    expect(shaTin.kind).toBe("resolved");
+    if (shaTin.kind === "resolved") {
+      expect(shaTin.candidate.scope.subregionId).toBe("3017");
+    }
+  });
+
+  it("does not fuzzy-match an unknown station", () => {
+    expect(resolvePhrase("xx站").kind).toBe("unresolved");
+  });
+});
+
+describe("district coverage", () => {
+  it("reaches every district from at least one of its labels", () => {
+    const regionOf = new Map(
+      SUBREGIONS.map((subregion) => [subregion.id, subregion.regionId]),
+    );
+    const misses: string[] = [];
+    for (const district of DISTRICTS) {
+      const labels = [
+        district.en,
+        district.zh,
+        ...(district.aliases ?? []),
+      ].filter((label): label is string => Boolean(label));
+      const covered = labels.some((label) => {
+        const outcome = resolvePhrase(label);
+        const scopes =
+          outcome.kind === "resolved"
+            ? [outcome.candidate.scope]
+            : outcome.kind === "ambiguous"
+              ? outcome.candidates.map((candidate) => candidate.scope)
+              : [];
+        return scopes.some(
+          (scope) =>
+            scope.districtId === district.id ||
+            scope.subregionId === district.subregionId ||
+            scope.regionId === regionOf.get(district.subregionId),
+        );
+      });
+      if (!covered) misses.push(`${district.id} ${district.en}`);
+    }
+    expect(misses).toEqual([]);
+  });
+
+  it("pins the North district's English handle", () => {
+    const outcome = resolvePhrase("North District");
+    expect(outcome.kind).toBe("resolved");
+    if (outcome.kind !== "resolved") return;
+    expect(outcome.candidate.scope.districtId).toBe("301502");
   });
 });
 

@@ -78,8 +78,25 @@ GROUP BY 1, 2, 3, 4, 5, 6, 7
 # "/" split cannot recover them. 中上環 covers both 中環 and 上環. Likewise the
 # mart calls LOHAS Park 康城 while residents and agents say 日出康城.
 CURATED_ALIASES: dict[str, list[str]] = {
-    "100104": ["中環", "上環"],
+    "100104": ["中環", "上環", "香港站"],
     "201005": ["日出康城"],
+    # Neighbourhoods people type that sit inside a district but are not in any
+    # district label. Ambiguous ones (半山 spans two Mid-Levels districts) live
+    # in the gazetteer's candidate sets instead, so they can be asked about.
+    "100102": ["堅尼地城", "西營盤", "石塘咀"],
+    "100203": ["大坑"],
+    "100303": ["數碼港"],
+    "100408": ["炮台山"],
+    "200704": ["牛頭角"],
+    "200801": ["慈雲山"],
+    "200901": ["黃埔"],
+    "301201": ["葵芳", "荔景", "葵興", "葵盛", "大窩口"],
+    # The English district label is "North", which the direction resolver owns.
+    # "North District" gives English speakers an unambiguous handle.
+    "301502": ["North District"],
+    "301601": ["大埔墟", "太和", "白石角"],
+    "301702": ["大圍", "石門"],
+    "301801": ["長洲", "南丫島", "坪洲"],
 }
 
 
@@ -87,10 +104,10 @@ def split_aliases(*labels: str | None) -> list[str]:
     """Split compound labels such as "Happy Valley / Jardine's Lookout".
 
     The mart stores 23 of the 60 district labels this way. Splitting them on
-    "/" in both English and Chinese adds 55 alias strings beyond the canonical
-    pair, for 175 in total; CURATED_ALIASES adds three more (中環, 上環, 日出康城)
-    for the districts whose Chinese label misses a name people actually use.
-    That is what makes "Happy Valley" match without a hand-written synonym list.
+    "/" in both English and Chinese adds the individual names behind each
+    compound label; CURATED_ALIASES then adds the names people type that no
+    label contains (中環, 上環, 日出康城, 葵芳, 荔景, ...). That is what makes
+    "Happy Valley" and 葵芳 match without a hand-written synonym list.
     """
     seen: list[str] = []
     for label in labels:

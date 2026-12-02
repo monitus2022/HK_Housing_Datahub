@@ -7,6 +7,7 @@ import {
   warmEstateIndex,
   type NlParse,
 } from "./lexicon";
+import { DISTRICTS, SUBREGIONS } from "./geo";
 import { searchStateFromParams, searchStateToSearch } from "./searchState";
 
 function applied(parse: NlParse) {
@@ -278,6 +279,124 @@ describe("港島 shorthand", () => {
     expect(applied(parseQuery("港島綫 兩房")).filters.mtrLine).toBe(
       "Island Line",
     );
+  });
+});
+
+describe("district coverage", () => {
+  it("parses at least one label for every district", () => {
+    const regionOf = new Map(
+      SUBREGIONS.map((subregion) => [subregion.id, subregion.regionId]),
+    );
+    const misses = DISTRICTS.filter((district) => {
+      const labels = [
+        district.en,
+        district.zh,
+        ...(district.aliases ?? []),
+      ].filter((label): label is string => Boolean(label));
+      return !labels.some((label) => {
+        const parse = parseQuery(label);
+        const filters = parse.spec?.filters;
+        if (parse.kind === "applied" && filters) {
+          return (
+            filters.districtId === district.id ||
+            filters.subregionId === district.subregionId ||
+            filters.regionId === regionOf.get(district.subregionId)
+          );
+        }
+        if (parse.kind === "ambiguous" && parse.spec) {
+          return parse.spec.hints.some(
+            (hint) =>
+              hint.kind === "place" &&
+              (hint.scope.districtId === district.id ||
+                hint.scope.subregionId === district.subregionId ||
+                hint.scope.regionId === regionOf.get(district.subregionId)),
+          );
+        }
+        return false;
+      });
+    }).map((district) => district.id);
+    expect(misses).toEqual([]);
+  });
+});
+
+describe("neighbourhood and station coverage", () => {
+  it("resolves a neighbourhood inside an existing district", () => {
+    for (const text of ["葵芳 兩房", "荔景 兩房"]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.districtId).toBe("301201");
+      expect(spec.filters.bedrooms).toBe("2");
+    }
+  });
+
+  it("asks about 半山 instead of guessing", () => {
+    const parse = parseQuery("半山 兩房");
+    expect(parse.kind).toBe("ambiguous");
+    expect(parse.spec?.hints.map((hint) => hint.label)).toContain(
+      "Mid-Levels West",
+    );
+  });
+
+  it("reaches the North district by its unambiguous labels", () => {
+    for (const text of ["North District", "新界北"]) {
+      expect(applied(parseQuery(text)).filters.districtId).toBe("301502");
+    }
+  });
+
+  it("recognises a station name as its district", () => {
+    expect(applied(parseQuery("奧運站")).filters.districtId).toBe("200505");
+  });
+
+  it("discloses near-station proximity instead of guessing a line", () => {
+    for (const text of ["大角咀近奧運站 兩房", "大角咀 近 奧運站 兩房"]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.districtId).toBe("200506");
+      expect(spec.filters.bedrooms).toBe("2");
+      expect(spec.ignored.some((line) => line.startsWith("Near 奧運站"))).toBe(
+        true,
+      );
+      expect(spec.unrecognised).toEqual([]);
+    }
+  });
+
+  it("discloses a station before it can become a place", () => {
+    for (const text of ["near Olympic station", "近香港站"]) {
+      const parse = parseQuery(text);
+      expect(parse.kind).toBe("unresolved");
+      expect(parse.spec?.filters.districtId).toBe("");
+      expect(parse.spec?.ignored.some((line) => line.startsWith("Near "))).toBe(
+        true,
+      );
+    }
+  });
+
+  it("does not leak 站 from the generic near-MTR phrasing", () => {
+    const spec = applied(parseQuery("近地鐵站 沙田"));
+    expect(spec.ignored).toContain("MTR proximity (line-level data only)");
+    expect(spec.unrecognised).toEqual([]);
+  });
+
+  it("uses the resolved label for an English second place", () => {
+    const spec = applied(parseQuery("Sha Tin Tai Po 兩房"));
+    expect(spec.ignored).toContain(
+      "Additional places Tai Po (one place per search)",
+    );
+  });
+
+  it("keeps a line plus station sentence as a line and a place", () => {
+    const spec = applied(parseQuery("near Tsuen Wan Line in Kowloon Station"));
+    expect(spec.filters.mtrLine).toBe("Tsuen Wan Line");
+    expect(spec.filters.districtId).toBe("200504");
+    expect(spec.ignored).toEqual([]);
+    expect(spec.unrecognised).toEqual([]);
+  });
+
+  it("consumes a second place and says one place per search", () => {
+    const spec = applied(parseQuery("沙田 大埔 兩房"));
+    expect(spec.filters.subregionId).toBe("3017");
+    expect(spec.ignored).toContain(
+      "Additional places 大埔 (one place per search)",
+    );
+    expect(spec.unrecognised).toEqual([]);
   });
 });
 

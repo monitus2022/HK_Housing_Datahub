@@ -433,7 +433,10 @@ def test_uncorrelated_run_is_marked_in_the_report(tmp_path: Path, capsys) -> Non
     # At 60 rows most places never appear; `missing` must show that rather
     # than letting an absent value pass as covered.
     places = report["place_values"]
-    assert places["expected"] == 77
+    # 78 rather than 77: Tai Po gained district-only names (大埔墟, 太和,
+    # 白石角), so the district now has its own pool entry instead of every
+    # label being owned by the subregion.
+    assert places["expected"] == 78
     assert places["values"] + len(places["missing"]) == places["expected"]
 
 

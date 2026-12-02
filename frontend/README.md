@@ -106,14 +106,21 @@ query string while keeping the search filters. On a missing file, the history an
 section-level message while the estate summary still renders.
 
 Place names resolve through `src/lib/gazetteer.ts`, which layers abbreviations,
-direction words and typo tolerance over the geography model. It is deliberately
-conservative: `TKO` resolves to the Tseung Kwan O subregion, `KT` returns both
-Kwun Tong and Kowloon Tong as candidates instead of picking one, `east` asks
-which region unless the cascade already anchors it, `tuen wan` asks rather than
-choosing between Tsuen Wan and Tuen Mun, and `shenzhen` is refused rather than
-fuzzily matched to a Hong Kong estate. `make gazetteer` regenerates
-`src/lib/gazetteer.json` from the estate mart plus its MTR-line and school-net
-tables; `make gazetteer-check` fails when the artifact drifts.
+neighbourhood aliases, station names, direction words and typo tolerance over
+the geography model. It is deliberately conservative: `TKO` resolves to the
+Tseung Kwan O subregion, `KT` returns both Kwun Tong and Kowloon Tong as
+candidates instead of picking one, `半山` asks between Mid-Levels Central and
+West, `east` asks which region unless the cascade already anchors it, `tuen wan`
+asks rather than choosing between Tsuen Wan and Tuen Mun, and `shenzhen` is
+refused rather than fuzzily matched to a Hong Kong estate. Neighbourhoods inside
+a district resolve through curated aliases (`葵芳` → Kwai Chung, `堅尼地城` →
+Hong Kong West), and a station suffix resolves to its district or subregion
+(`奧運站` → Olympic, `沙田站` → Sha Tin). `近奧運站` and `near Olympic station`
+are disclosed rather than guessed, because the snapshot records MTR line
+membership, not station distance. One place applies per sentence; additional
+places are consumed and listed as ignored. `make gazetteer` regenerates `src/lib/gazetteer.json` from the estate mart plus
+its MTR-line and school-net tables; `make gazetteer-check` fails when the
+artifact drifts.
 
 ### Natural-language search
 
@@ -201,9 +208,9 @@ parser. A Cloudflare Pages environment variable with the same name overrides
 it; set `VITE_FEATURE_NL_SEARCH=false` to roll back without a code change. With
 the flag off the form and the parser are tree-shaken out of the bundle, but
 `gazetteer.json` is still imported for its module-level index. With the flag on
-the feature adds about 29.14 kB raw / 9.25 kB gzipped over the flag-off build
-(420.28 kB / 123.89 kB off, 449.42 kB / 133.14 kB on, measured at head). The
-flag is a build-time rollout switch, not a code-splitting boundary.
+the feature adds about 30.13 kB raw / 9.50 kB gzipped over the flag-off
+build (420.75 kB / 124.16 kB off, 450.88 kB / 133.66 kB on, measured at head).
+The flag is a build-time rollout switch, not a code-splitting boundary.
 
 An estate name in the sentence is applied as the `q` text query, which is a
 substring match over estate names, district names and estate ids — so `太古城`

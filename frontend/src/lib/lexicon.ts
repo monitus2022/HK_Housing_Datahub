@@ -1003,6 +1003,40 @@ function takePlace(
   return null;
 }
 
+/** Disclosures echo a typed span; title-case ASCII so "tai po" reads "Tai Po". */
+function displaySpan(span: string): string {
+  return span.replace(/(^| )([a-z])/g, (_, lead: string, letter: string) => {
+    return `${lead}${letter.toUpperCase()}`;
+  });
+}
+
+/**
+ * A named station is recognisable but the snapshot records MTR line membership,
+ * not station distance. Consume the phrase and disclose it rather than letting
+ * the place step turn "near Olympic station" into "in Olympic".
+ */
+function takeNearStation(rest: string): { rest: string; label: string } | null {
+  const cjk = consume(rest, /(?:^| )(?:近|附近) ?([^\s]{1,12}站)(?= |$)/);
+  const english = cjk
+    ? null
+    : consume(rest, /(?:^| )near ([a-z0-9][a-z0-9 ]{0,24}? station)(?= |$)/);
+  const hit = cjk ?? english;
+  if (!hit) return null;
+  const station = hit.match[1];
+  // "near Tsuen Wan Line in Kowloon Station" is a line + place, not a station
+  // proximity phrase; leave it for the MTR and place steps.
+  if (/\b(?:line|in)\b/.test(station)) return null;
+  const generic = /^(?:mtr station|station|地鐵站|港鐵站|火車站|巴士站)$/i.test(
+    station,
+  );
+  return {
+    rest: hit.rest,
+    label: generic
+      ? "MTR proximity (line-level data only)"
+      : `Near ${displaySpan(station)} (station distance is not in the snapshot; use an MTR line)`,
+  };
+}
+
 function leftoverWords(rest: string): string[] {
   return rest.split(" ").filter((word) => word && !GLUE.has(word));
 }
@@ -1052,6 +1086,8 @@ const CJK_SLOT_TERMS = [
   "寧靜",
   "車位",
   "停車位",
+  "近地鐵站",
+  "近港鐵站",
   "近地鐵",
   "近港鐵",
   "地鐵站",
@@ -1657,6 +1693,12 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
 
   // --- location -------------------------------------------------------------
 
+  const nearStation = takeNearStation(rest);
+  if (nearStation) {
+    spec.ignored.push(nearStation.label);
+    rest = nearStation.rest;
+  }
+
   const placed = takePlace(rest, options.regionId);
   if (placed) {
     location = placed.outcome;
@@ -1668,6 +1710,21 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
       direction = directionWord(placed.span);
     }
     rest = placed.rest;
+  }
+
+  // One place per search. Extra place terms are consumed and disclosed rather
+  // than applied to a different district or silently dropped.
+  const extraPlaces: string[] = [];
+  for (let index = 0; index < 4; index += 1) {
+    const extra = takePlace(rest, options.regionId);
+    if (!extra) break;
+    extraPlaces.push(displaySpan(extra.span));
+    rest = extra.rest;
+  }
+  if (extraPlaces.length > 0) {
+    spec.ignored.push(
+      `Additional places ${extraPlaces.join(", ")} (one place per search)`,
+    );
   }
 
   // Building age is matched after the place: "New Territories" is a region, and
