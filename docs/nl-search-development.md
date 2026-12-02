@@ -575,7 +575,9 @@ seeing the numbers is too late.
 - **Neighbourhoods and station names are aliases, not new districts.** `葵芳`
   and `荔景` map to Kwai Chung (`301201`); `堅尼地城` maps to Hong Kong West
   (`100102`); `半山` spans Mid-Levels Central and West and asks with hints;
-  `奧運站` resolves to the Olympic district (`200505`). A named station with
+  `奧運站` resolves to the Olympic district (`200505`). The English district
+  label `North` is shadowed by the direction word, so that district is reached
+  as `新界北` or `North District`. A named station with
   `近`/`near` is disclosed because the snapshot records MTR **line** membership,
   not station distance. One place applies per sentence: additional place terms
   are consumed and reported as ignored, not silently applied or dropped.

@@ -91,6 +91,9 @@ CURATED_ALIASES: dict[str, list[str]] = {
     "200801": ["慈雲山"],
     "200901": ["黃埔"],
     "301201": ["葵芳", "荔景", "葵興", "葵盛", "大窩口"],
+    # The English district label is "North", which the direction resolver owns.
+    # "North District" gives English speakers an unambiguous handle.
+    "301502": ["North District"],
     "301601": ["大埔墟", "太和", "白石角"],
     "301702": ["大圍", "石門"],
     "301801": ["長洲", "南丫島", "坪洲"],

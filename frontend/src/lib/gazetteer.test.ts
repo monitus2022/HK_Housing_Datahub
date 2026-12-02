@@ -7,6 +7,7 @@ import {
   normalise,
   resolvePhrase,
 } from "./gazetteer";
+import { DISTRICTS, SUBREGIONS } from "./geo";
 
 describe("vocabulary", () => {
   it("publishes every MTR line with a name", () => {
@@ -199,6 +200,46 @@ describe("neighbourhood and station aliases", () => {
 
   it("does not fuzzy-match an unknown station", () => {
     expect(resolvePhrase("xx站").kind).toBe("unresolved");
+  });
+});
+
+describe("district coverage", () => {
+  it("reaches every district from at least one of its labels", () => {
+    const regionOf = new Map(
+      SUBREGIONS.map((subregion) => [subregion.id, subregion.regionId]),
+    );
+    const misses: string[] = [];
+    for (const district of DISTRICTS) {
+      const labels = [
+        district.en,
+        district.zh,
+        ...(district.aliases ?? []),
+      ].filter((label): label is string => Boolean(label));
+      const covered = labels.some((label) => {
+        const outcome = resolvePhrase(label);
+        const scopes =
+          outcome.kind === "resolved"
+            ? [outcome.candidate.scope]
+            : outcome.kind === "ambiguous"
+              ? outcome.candidates.map((candidate) => candidate.scope)
+              : [];
+        return scopes.some(
+          (scope) =>
+            scope.districtId === district.id ||
+            scope.subregionId === district.subregionId ||
+            scope.regionId === regionOf.get(district.subregionId),
+        );
+      });
+      if (!covered) misses.push(`${district.id} ${district.en}`);
+    }
+    expect(misses).toEqual([]);
+  });
+
+  it("pins the North district's English handle", () => {
+    const outcome = resolvePhrase("North District");
+    expect(outcome.kind).toBe("resolved");
+    if (outcome.kind !== "resolved") return;
+    expect(outcome.candidate.scope.districtId).toBe("301502");
   });
 });
 

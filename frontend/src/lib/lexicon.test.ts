@@ -298,6 +298,12 @@ describe("neighbourhood and station coverage", () => {
     );
   });
 
+  it("reaches the North district by its unambiguous labels", () => {
+    for (const text of ["North District", "新界北"]) {
+      expect(applied(parseQuery(text)).filters.districtId).toBe("301502");
+    }
+  });
+
   it("recognises a station name as its district", () => {
     expect(applied(parseQuery("奧運站")).filters.districtId).toBe("200505");
   });
