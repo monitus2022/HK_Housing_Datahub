@@ -475,7 +475,8 @@ const PER_FT_CJK = "(?:每(?:平方|方)?呎價?|呎價)";
 const PER_FT_EN = "(?:per (?:sq ?ft|sqft|square (?:foot|feet|ft)|ft)|psf)";
 const PER_FT_AMOUNT =
   "((?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬万]+) ?(?:萬|万|億|亿|k|m|million|mil)?)";
-const PER_FT_SCALED = "((?:\\d+(?:dot\\d+)?) ?(?:萬|万|億|亿|k|m|million|mil))";
+const PER_FT_SCALED =
+  "((?:\\d+(?:dot\\d+)?) ?(?:萬|万|億|亿|k|m|million|mil)|[零〇一二兩两三四五六七八九十百千萬万]+)";
 const PER_M2_CJK = "(?:每(?:平方公尺|平方米|平米))";
 const PER_M2_EN = "(?:per (?:sq ?m|sqm|square met(?:er|re)s?|m2))";
 
@@ -612,7 +613,7 @@ function takePerFtPrice(rest: string): PerFtPrice | null {
     consume(
       rest,
       new RegExp(
-        `(?:^| )\\$?((?:\\d+(?:dot\\d+)?) ?(?:萬|万|億|亿|k|m|million|mil)) ?\\$?((?:\\d+(?:dot\\d+)?) ?(?:萬|万|億|亿|k|m|million|mil)) ?${PER_FT_EN}(?= |$)`,
+        `(?:^| )\\$?((?:\\d+(?:dot\\d+)?) ?(?:萬|万|億|亿|k|m|million|mil)) \\$?((?:\\d+(?:dot\\d+)?) ?(?:萬|万|億|亿|k|m|million|mil)) ?${PER_FT_EN}(?= |$)`,
       ),
     ) ??
     consume(
@@ -624,20 +625,28 @@ function takePerFtPrice(rest: string): PerFtPrice | null {
     consume(
       rest,
       new RegExp(
+        `(?:^| )\\$?(\\d+(?:dot\\d+)?) \\$?(\\d+(?:dot\\d+)?) ?(萬|万|億|亿|k|m|million|mil) ?${PER_FT_EN}(?= |$)`,
+      ),
+    ) ??
+    consume(
+      rest,
+      new RegExp(
         `(?:^| )\\$?(\\d{3,}) ?(?:-|to) ?\\$?(\\d{3,}) ?${PER_FT_EN}(?= |$)`,
       ),
     ) ??
     consume(
       rest,
-      new RegExp(`(?:^| )\\$?(\\d{3,}) ?\\$?(\\d{3,}) ?${PER_FT_EN}(?= |$)`),
+      new RegExp(`(?:^| )\\$?(\\d{3,}) \\$?(\\d{3,}) ?${PER_FT_EN}(?= |$)`),
     );
   if (enRange) {
     const inherited =
       enRange.match[3] !== undefined ? unitFactor(enRange.match[3]) : null;
+    const first = toNumber(enRange.match[1]);
+    // `10 to 15k` means 10k–15k; `10000 to 15k` is already absolute.
     const low =
       inherited === null
         ? rateValue(enRange.match[1])
-        : Math.round(toNumber(enRange.match[1]) * inherited);
+        : Math.round(first < 1_000 ? first * inherited : first);
     const high =
       inherited === null
         ? rateValue(enRange.match[2])
@@ -1347,16 +1356,21 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
   // English markers stay token-bound so `rent` cannot match inside a word.
   const rental = consume(
     rest,
-    /(?:(?:租金|月租|租價|租賃|出租|承租|租盤|租樓|租屋|租)(?:每月|每年)?(?: ?(?:每(?:平方|方)?呎|呎價))?(?= |$|\d|[零〇一二兩两三四五六七八九十百千萬万]))|(?:(?:^| )(?:for rent|rent(?:al)?|lease)(?= |$))/,
+    /(?:(?:租金|月租|租價|租賃|出租|承租|租盤|租樓|租屋|租(?!約))(?:每月|每年)?(?: ?(?:每(?:平方|方)?呎|呎價))?(?: ?(?:約|大約|大概|around|about))?(?= |$|\d|[零〇一二兩两三四五六七八九十百千萬万]))|(?:(?:^| )(?:for rent|rent(?:al)?|lease)(?= |$))/,
   );
   if (rental) {
     rest = rental.rest;
     const amount =
       consume(
         rest,
-        /(?:^| )(?:(?:under|below|up to|less than|over|above|at least) ?)?\$?(\d+(?:dot\d+)?) ?(m|k|million|mil)(?= |$)/,
+        /(?:^| )(?:約|大約|大概|around|about)? ?(?:(?:under|below|up to|less than|over|above|at least) ?)?\$?(\d+(?:dot\d+)?) ?(m|k|million|mil)(?= |$)/,
       ) ??
-      consume(rest, new RegExp(`(?:^| )(${CJK_MONEY}(?:以下|以上)?)(?= |$)`));
+      consume(
+        rest,
+        new RegExp(
+          `(?:^| )(?:約|大約|大概|around|about)? ?(${CJK_MONEY}(?:以下|以上)?)(?= |$)`,
+        ),
+      );
     if (amount) rest = amount.rest;
     spec.ignored.push("Rental (rent data is not filterable)");
   }

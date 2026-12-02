@@ -73,6 +73,20 @@ describe("rent is not a sale price", () => {
     }
   });
 
+  it("does not turn a rent-per-ft rate into a per-ft filter", () => {
+    for (const text of [
+      "租金每呎約2萬以下 沙田",
+      "出租每呎大約2萬以下 沙田",
+      "每月租金每呎約 2萬以下 沙田",
+    ]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.minNetFtPrice).toBe("");
+      expect(spec.filters.maxNetFtPrice).toBe("");
+      expect(spec.filters.maxPrice).toBe("");
+      expect(spec.ignored).toContain("Rental (rent data is not filterable)");
+    }
+  });
+
   it("does not mistake a lease word for a budget", () => {
     for (const text of ["租約 600萬以下 沙田", "租金回報 600萬以下 沙田"]) {
       const spec = applied(parseQuery(text));
@@ -139,6 +153,17 @@ describe("per-ft² price", () => {
       const english = applied(parseQuery(text));
       expect(english.filters.minNetFtPrice).toBe("10000");
       expect(english.filters.maxNetFtPrice).toBe("15000");
+      expect(english.filters.maxPrice).toBe("");
+    }
+
+    for (const [text, minimum, maximum] of [
+      ["10000 to 15k psf in 沙田", "10000", "15000"],
+      ["15000-20k psf in 沙田", "15000", "20000"],
+      ["一萬五 to 二萬 per sq ft", "15000", "20000"],
+    ] as const) {
+      const english = applied(parseQuery(text));
+      expect(english.filters.minNetFtPrice).toBe(minimum);
+      expect(english.filters.maxNetFtPrice).toBe(maximum);
       expect(english.filters.maxPrice).toBe("");
     }
 
