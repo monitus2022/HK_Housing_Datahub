@@ -151,6 +151,46 @@ describe("place resolution", () => {
   });
 });
 
+describe("neighbourhood and station aliases", () => {
+  it("resolves a neighbourhood inside an existing district", () => {
+    for (const [term, districtId] of [
+      ["葵芳", "301201"],
+      ["荔景", "301201"],
+      ["堅尼地城", "100102"],
+      ["大圍", "301702"],
+      ["數碼港", "100303"],
+    ] as const) {
+      const outcome = resolvePhrase(term);
+      expect(outcome.kind).toBe("resolved");
+      if (outcome.kind !== "resolved") continue;
+      expect(outcome.candidate.scope.districtId).toBe(districtId);
+    }
+  });
+
+  it("asks about 半山 instead of guessing a Mid-Levels district", () => {
+    const outcome = resolvePhrase("半山");
+    expect(outcome.kind).toBe("ambiguous");
+    if (outcome.kind !== "ambiguous") return;
+    expect(outcome.via).toBe("area");
+    expect(outcome.candidates.map((candidate) => candidate.id).sort()).toEqual([
+      "100101",
+      "100103",
+    ]);
+  });
+
+  it("reads a station suffix as its underlying district", () => {
+    for (const [term, districtId] of [
+      ["奧運站", "200505"],
+      ["葵芳站", "301201"],
+    ] as const) {
+      const outcome = resolvePhrase(term);
+      expect(outcome.kind).toBe("resolved");
+      if (outcome.kind !== "resolved") continue;
+      expect(outcome.candidate.scope.districtId).toBe(districtId);
+    }
+  });
+});
+
 describe("direction handling", () => {
   it("asks which region for a bare direction", () => {
     const outcome = resolvePhrase("east");

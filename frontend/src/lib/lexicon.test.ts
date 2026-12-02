@@ -281,6 +281,53 @@ describe("港島 shorthand", () => {
   });
 });
 
+describe("neighbourhood and station coverage", () => {
+  it("resolves a neighbourhood inside an existing district", () => {
+    for (const text of ["葵芳 兩房", "荔景 兩房"]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.districtId).toBe("301201");
+      expect(spec.filters.bedrooms).toBe("2");
+    }
+  });
+
+  it("asks about 半山 instead of guessing", () => {
+    const parse = parseQuery("半山 兩房");
+    expect(parse.kind).toBe("ambiguous");
+    expect(parse.spec?.hints.map((hint) => hint.label)).toContain(
+      "Mid-Levels West",
+    );
+  });
+
+  it("recognises a station name as its district", () => {
+    expect(applied(parseQuery("奧運站")).filters.districtId).toBe("200505");
+  });
+
+  it("discloses near-station proximity instead of guessing a line", () => {
+    const spec = applied(parseQuery("大角咀近奧運站 兩房"));
+    expect(spec.filters.districtId).toBe("200506");
+    expect(spec.filters.bedrooms).toBe("2");
+    expect(spec.ignored.some((line) => line.startsWith("Near 奧運站"))).toBe(
+      true,
+    );
+    expect(spec.unrecognised).toEqual([]);
+  });
+
+  it("does not leak 站 from the generic near-MTR phrasing", () => {
+    const spec = applied(parseQuery("近地鐵站 沙田"));
+    expect(spec.ignored).toContain("MTR proximity (line-level data only)");
+    expect(spec.unrecognised).toEqual([]);
+  });
+
+  it("consumes a second place and says one place per search", () => {
+    const spec = applied(parseQuery("沙田 大埔 兩房"));
+    expect(spec.filters.subregionId).toBe("3017");
+    expect(spec.ignored).toContain(
+      "Additional places 大埔 (one place per search)",
+    );
+    expect(spec.unrecognised).toEqual([]);
+  });
+});
+
 describe("one utterance, one spec", () => {
   it("reads bedrooms and a place from a natural sentence", () => {
     const spec = applied(parseQuery("2 bedroom flat in TKO"));

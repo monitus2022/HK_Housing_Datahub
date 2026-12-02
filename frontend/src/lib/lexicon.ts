@@ -1052,6 +1052,8 @@ const CJK_SLOT_TERMS = [
   "寧靜",
   "車位",
   "停車位",
+  "近地鐵站",
+  "近港鐵站",
   "近地鐵",
   "近港鐵",
   "地鐵站",
@@ -1668,6 +1670,39 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
       direction = directionWord(placed.span);
     }
     rest = placed.rest;
+  }
+
+  // One place per search. Extra place terms are consumed and disclosed rather
+  // than applied to a different district or silently dropped.
+  const extraPlaces: string[] = [];
+  for (let index = 0; index < 4; index += 1) {
+    const extra = takePlace(rest, options.regionId);
+    if (!extra) break;
+    extraPlaces.push(extra.span);
+    rest = extra.rest;
+  }
+  if (extraPlaces.length > 0) {
+    spec.ignored.push(
+      `Additional places ${extraPlaces.join(", ")} (one place per search)`,
+    );
+  }
+
+  // The snapshot records MTR line membership, not distance to a station, so a
+  // named station is recognised and disclosed rather than guessed into a line.
+  const nearStation =
+    consume(rest, /(?:^| )(?:近|附近)([^\s]{1,12}站)(?= |$)/) ??
+    consume(rest, /(?:^| )near ([a-z0-9][a-z0-9 ]{0,24}? station)(?= |$)/);
+  if (nearStation) {
+    const station = nearStation.match[1];
+    // "near mtr station" is the generic line-level concept, not a named station.
+    const generic =
+      /^(?:mtr station|station|地鐵站|港鐵站|火車站|巴士站)$/i.test(station);
+    spec.ignored.push(
+      generic
+        ? "MTR proximity (line-level data only)"
+        : `Near ${station} (station distance is not in the snapshot; use an MTR line)`,
+    );
+    rest = nearStation.rest;
   }
 
   // Building age is matched after the place: "New Territories" is a region, and

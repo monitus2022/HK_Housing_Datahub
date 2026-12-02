@@ -5,6 +5,7 @@
     "mtr_lines": 8,
     "school_nets": 39,
     "abbreviations": 7,
+    "areas": 1,
     "direction_cells": 12,
     "out_of_scope": 28
   },
@@ -351,6 +352,21 @@
         {
           "level": "subregion",
           "id": "3011"
+        }
+      ]
+    }
+  ],
+  "areas": [
+    {
+      "term": "半山",
+      "candidates": [
+        {
+          "level": "district",
+          "id": "100101"
+        },
+        {
+          "level": "district",
+          "id": "100103"
         }
       ]
     }

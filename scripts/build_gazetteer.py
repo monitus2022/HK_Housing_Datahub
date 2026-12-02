@@ -44,6 +44,16 @@ ABBREVIATIONS: dict[str, list[dict[str, str]]] = {
     "nt": [{"level": "region", "id": "30"}],
 }
 
+# Curated: neighbourhoods that span more than one district. 半山 can mean the
+# Mid-Levels Central or Mid-Levels West district, so it is a candidate set and
+# the UI asks instead of picking one.
+AREAS: dict[str, list[dict[str, str]]] = {
+    "半山": [
+        {"level": "district", "id": "100101"},  # Mid-Levels Central / Admiralty
+        {"level": "district", "id": "100103"},  # Mid-Levels West
+    ],
+}
+
 # Curated: direction x region -> subregion ids.
 #
 # The subregion level is the 18 official HAD districts plus Kai Tak (carved from
@@ -200,6 +210,13 @@ def build(db_path: Path) -> dict[str, Any]:
         ),
         key=lambda row: row["term"],
     )
+    areas = sorted(
+        (
+            {"term": term, "candidates": candidates}
+            for term, candidates in AREAS.items()
+        ),
+        key=lambda row: row["term"],
+    )
     directions = sorted(
         DIRECTIONS, key=lambda row: (row["direction"], row["regionId"])
     )
@@ -211,12 +228,14 @@ def build(db_path: Path) -> dict[str, Any]:
             "mtr_lines": len(mtr_lines),
             "school_nets": len(school_nets),
             "abbreviations": len(abbreviations),
+            "areas": len(areas),
             "direction_cells": len(directions),
             "out_of_scope": len(OUT_OF_SCOPE),
         },
         "mtrLines": mtr_lines,
         "schoolNets": school_nets,
         "abbreviations": abbreviations,
+        "areas": areas,
         "directions": directions,
         "outOfScope": OUT_OF_SCOPE,
     }
@@ -245,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
     meta = json.loads(rendered)["_meta"]
     print(
         f"{meta['mtr_lines']} MTR lines, {meta['school_nets']} school nets, "
-        f"{meta['abbreviations']} abbreviations, "
+        f"{meta['abbreviations']} abbreviations, {meta['areas']} areas, "
         f"{meta['direction_cells']} direction cells, "
         f"{meta['out_of_scope']} out-of-scope terms"
     )

@@ -41,7 +41,7 @@ from the remainder, so leftovers are reported rather than re-matched.
 | MTR line | `island line`, `tko line`, `港島綫`, `東鐵線` | `mtrLine` |
 | school net | `school net 41`, `校網 41`, `41校網` | `schoolNet` (by name — see §7) |
 | estate | `太古城`, `Taikoo Shing`, `Mei Foo Sun Chuen` | text query, combined with the other slots |
-| place | `TKO`, `KT`, `Sha Tin`, `east`, `港島東` | region / subregion / district |
+| place | `TKO`, `KT`, `Sha Tin`, `葵芳`, `奧運站`, `east`, `港島東` | region / subregion / district |
 | building age | `new`, `new build`, `newly built`, `新樓` | `maxBuildingAge = 5` (marked default) |
 
 Estate names are matched against the estates the dashboard already loads, so
@@ -572,6 +572,13 @@ seeing the numbers is too late.
   are excluded from the margin set, which is what produces the district.
 - Place hints are capped at four and listed in gazetteer order, not ranked by
   distance. Size hints are not capped.
+- **Neighbourhoods and station names are aliases, not new districts.** `葵芳`
+  and `荔景` map to Kwai Chung (`301201`); `堅尼地城` maps to Hong Kong West
+  (`100102`); `半山` spans Mid-Levels Central and West and asks with hints;
+  `奧運站` resolves to the Olympic district (`200505`). A named station with
+  `近`/`near` is disclosed because the snapshot records MTR **line** membership,
+  not station distance. One place applies per sentence: additional place terms
+  are consumed and reported as ignored, not silently applied or dropped.
 - **`近地鐵` with no line is disclosed as ignored**, but the data supports a
   filter: `estate_mtr_lines` records at least one nearby line for 1,773 of the
   9,750 estates (18%). The MTR control is already a single select bound to

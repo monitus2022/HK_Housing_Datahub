@@ -35,6 +35,7 @@ export type PlaceLevel = "region" | "subregion" | "district";
 export type ResolutionVia =
   | "exact"
   | "abbreviation"
+  | "area"
   | "direction"
   | "fuzzy";
 
@@ -217,6 +218,20 @@ interface RawAbbreviation {
 
 const ABBREVIATIONS = new Map<string, PlaceCandidate[]>(
   (raw.abbreviations as RawAbbreviation[]).map((entry) => [
+    normalise(entry.term),
+    entry.candidates
+      .map((candidate) => candidateFor(candidate.level, candidate.id))
+      .filter((candidate): candidate is PlaceCandidate => candidate !== null),
+  ]),
+);
+
+interface RawArea {
+  term: string;
+  candidates: { level: PlaceLevel; id: string }[];
+}
+
+const AREAS = new Map<string, PlaceCandidate[]>(
+  (raw.areas as RawArea[]).map((entry) => [
     normalise(entry.term),
     entry.candidates
       .map((candidate) => candidateFor(candidate.level, candidate.id))
@@ -469,11 +484,23 @@ export function resolvePhrase(
   const abbreviation = ABBREVIATIONS.get(term);
   if (abbreviation) return finish(term, abbreviation, "abbreviation");
 
+  const area = AREAS.get(term);
+  if (area) return finish(term, area, "area");
+
   const direction = directionOutcome(term, options.regionId);
   if (direction) return direction;
 
   const exact = PLACE_INDEX.get(term);
   if (exact) return { kind: "resolved", candidate: exact, via: "exact" };
+
+  // "奧運站" is the station inside the Olympic district. Only strip the suffix
+  // when the base is a district: 香港站 must not become the whole HK region.
+  if (term.endsWith("站") && term.length > 2) {
+    const station = PLACE_INDEX.get(term.slice(0, -1));
+    if (station?.level === "district") {
+      return { kind: "resolved", candidate: station, via: "exact" };
+    }
+  }
 
   return fuzzy(term);
 }
