@@ -128,7 +128,15 @@ dimension in another unit, so `50至70平方米` converts to 538–753 ft² inst
 being reported as Unrecognised. Estate names are recognised from
 the estate list the dashboard already holds (`太古城 兩房 under 6m`): the name
 becomes the text query and the other slots still apply. It is deterministic and runs in
-the browser: no network call, no model and no dependency. Each submit **replaces**
+the browser: no network call, no model and no dependency.
+
+![One sentence becomes three filters, with every interpreted and ignored term named](../docs/assets/nl-search-applied.png)
+
+![A per-ft² rate sets the net-ft price filter, not a sale ceiling](../docs/assets/nl-search-per-ft.png)
+
+![A rent budget is disclosed and never applied as a sale price](../docs/assets/nl-search-rent.png)
+
+Each submit **replaces**
 the current filters — one utterance is one query, so a previous query cannot
 silently narrow the new one — and the result area always discloses what happened:
 
@@ -180,18 +188,22 @@ Two limits worth knowing:
   bedroom value in the snapshot, so a bedroom filter deliberately shows a much
   smaller result set.
 
-The box is behind a build-time flag, **off by default**:
+The box is a build-time flag, **on for production builds and off in dev**:
 
 ```bash
-VITE_FEATURE_NL_SEARCH=true npm run build
+npm run dev                               # flag off
+VITE_FEATURE_NL_SEARCH=true npm run dev   # flag on
+npm run build                             # flag on, via .env.production
 ```
 
-Cloudflare Pages sets the variable per environment. With the flag off the form
-and the parser are tree-shaken out of the bundle, but `gazetteer.json` is still
-imported for its module-level index. With the flag on the feature adds about
-29.14 kB raw / 9.25 kB gzipped over the flag-off build (420.28 kB / 123.89 kB off,
-449.42 kB / 133.14 kB on, measured at head). The flag is a build-time rollout switch, not a
-code-splitting boundary.
+`frontend/.env.production` sets the flag, so the Pages build includes the
+parser. A Cloudflare Pages environment variable with the same name overrides
+it; set `VITE_FEATURE_NL_SEARCH=false` to roll back without a code change. With
+the flag off the form and the parser are tree-shaken out of the bundle, but
+`gazetteer.json` is still imported for its module-level index. With the flag on
+the feature adds about 29.14 kB raw / 9.25 kB gzipped over the flag-off build
+(420.28 kB / 123.89 kB off, 449.42 kB / 133.14 kB on, measured at head). The
+flag is a build-time rollout switch, not a code-splitting boundary.
 
 An estate name in the sentence is applied as the `q` text query, which is a
 substring match over estate names, district names and estate ids — so `太古城`
@@ -272,6 +284,7 @@ Cloudflare Pages production settings:
 | Output directory | `dist` |
 | Node version | `22` |
 | Environment variable | `VITE_DASHBOARD_BASE_URL=https://hk-housing-datahub.monitus.org` |
+| Feature flag | `VITE_FEATURE_NL_SEARCH=true` (in `.env.production`; set `false` to disable) |
 
 The live custom domain is `hk-housing.monitus.org`. The R2 bucket (or custom
 domain) must allow public reads and CORS for that origin. Do not ship write
