@@ -24,8 +24,8 @@ a property portal, a government department, and Wikipedia:
 - **Model** — one SQLite schema with idempotent upserts, additive migrations,
   and run metadata. Quality gates and coverage audits run read-only.
 - **Analyze** — eight materialized marts: estate summaries, district monthly
-  series, price bands, segment summaries, estate history, coverage, recent
-  transactions, and the unit-grain summary with reference prices.
+  series, price bands, segment summaries, estate monthly history, coverage,
+  recent transactions, and the unit-grain summary with reference prices.
 - **Embed** — Chinese Wikipedia text is chunked and embedded in ChromaDB for
   retrieval-augmented use.
 - **Serve** — a versioned, immutable snapshot on R2 with a manifest contract,
@@ -52,6 +52,12 @@ a property portal, a government department, and Wikipedia:
   `under 15k per sq ft` onto the same filters, applies nothing silently, and
   lists every ignored term. It is deterministic, ships in the static bundle,
   and makes no per-request model call.
+- **Flats, not listings**: the Units view searches 84,798 flats with a sale in
+  the last 24 months, not sale events or listings. Where the flat has a usable
+  area and a similar-sale sample, the row carries a comparable-based reference
+  price (median similar-sale net-ft price × net area), the sample count and
+  basis, and the last sale separately; no unit identity or availability is
+  published.
 - **Auditable by construction**: every snapshot carries its build ID,
   data-through dates, row counts, and catalogue, and the frontend degrades
   cleanly when a file is missing or an older schema is served.

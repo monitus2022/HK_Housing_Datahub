@@ -212,8 +212,9 @@ Limits worth knowing:
   matches names and several nets share one. It therefore covers every Kowloon
   City net, not only 41, and the disclosure says so.
 - Estate filters cover buildings only. A bedroom, size or price filter belongs
-  to Units, where each row is an actual sale; applying those slots to estate
-  cards would silently mean "the estate's latest transaction".
+  to Units, where each row is one flat with a sale in the last 24 months;
+  applying those slots to estate cards would silently mean "the estate's latest
+  transaction".
 - Units rows are flats with a sale in the last 24 months, not listings. A flat
   with several sales appears once; `sale_count_24m` counts them and `last_price`
   is the latest. About 15% have no bedroom value and about 2% have no usable

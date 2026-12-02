@@ -9,21 +9,22 @@ The frontend is a static Vite build. The snapshot is a separate R2 public host.
 The two are connected by the build-time `VITE_DASHBOARD_BASE_URL` value.
 
 > **Current status:** the schema-9 snapshot (`20261202unitref24`) is live and
-> backward compatible; it adds `unit_recent` (84,798 flats) without changing the
-> schema-8 files. The Pages production branch is `main` at `ec4e9bf`, so
-> promoting `dev` publishes the Units view and the dark-blue palette. Until that
-> promotion, production serves the `ec4e9bf` build (`assets/index-DetNJ_nz.js`)
-> with 9,750 estates, search/filtering, the estate drawer, deep links, sale/rent
-> trends, distributions, segments, RVD benchmarks, the map, recent transactions,
-> the catalogue, and Wikipedia links.
+> backward compatible; it adds `unit_recent` (84,798 flats). `main` is at
+> `2565b94`; production serves `assets/index-CcQxnlNW.js` with 9,750 estates, the
+> estate directory and Units search, search/filtering, the estate drawer, deep
+> links, sale/rent trends, distributions, segments, RVD benchmarks, the map,
+> recent transactions, the catalogue, Wikipedia links, and the dark-blue palette.
 >
-> Verified in the `ec4e9bf` bundle (`assets/index-DetNJ_nz.js`):
+> Verified in the `2565b94` bundle (`assets/index-CcQxnlNW.js`):
 >
 > - the top-estates chart has the **All / 1st hand / 2nd hand** sale-type
 >   selector and defaults to 2nd hand when coverage supports it;
 > - the RVD panel plots classes **A–E together** as multiple lines with
 >   saleable-area definitions, and the estate drawer shows the matching
 >   regional benchmark;
+> - the Units view loads `unit_recent`, applies price and net-ft filters to the
+>   reference price, shows Similar sales with its basis, keeps the last sale
+>   separate, and exposes the formula in keyboard-accessible `?` helpers;
 > - the housing mark is used as the favicon, the Apple touch icon, and the
 >   header logo.
 >
@@ -43,8 +44,8 @@ The two are connected by the build-time `VITE_DASHBOARD_BASE_URL` value.
    `frontend/.env.production`; set it to `false` in Pages to disable natural-language
    search without a code change.
 4. **Redeploy** — Vite bakes these variables at build time; changing one does not
-   update an existing bundle. The Pages production branch is `main`, so promote
-   `dev` to `main` (a human action) before expecting the NL feature live.
+   update an existing bundle. The Pages production branch is `main`, so merge
+   `dev` into `main` (a human action) to publish new frontend changes.
 
 ## Cloudflare Pages settings
 

@@ -9,7 +9,8 @@ Dataset purpose, provenance, licences, refresh cadence, per-table row counts,
 and column-level schema detail live in the generated
 [`data-catalog.md`](data-catalog.md), seeded by `metadata/catalog.yml`.
 
-All row counts below are from the 2026-11-09 baseline snapshot in
+All row counts below are from the refreshed 2026-12-02 reference database used
+for the schema-9 snapshot; the older Phase 0 baseline is in
 [`baseline-stats.md`](baseline-stats.md).
 
 ## Entity groups
@@ -162,8 +163,8 @@ Grain: one row per estate. Primary key: `estate_id`. Foreign keys to
 | `latitude` | real | yes | WGS84 latitude |
 | `longitude` | real | yes | WGS84 longitude |
 
-Rows: 9,748. Coverage: 6,638 have transactions, 5,292 have monthly market
-data, 8,856 have `first_op_date`, and 9,116 have coordinates.
+Rows: 9,750. Coverage: 6,792 have transactions, 5,531 have monthly market
+data, 8,863 have `first_op_date`, and 9,117 have coordinates.
 
 ### `estate_school_nets`
 
@@ -191,7 +192,7 @@ Grain: one row per estate × facility. Composite primary key:
 | `estate_id` | text | no | Estate |
 | `facility_id` | text | no | Facility |
 
-Rows: 4,257.
+Rows: 4,268.
 
 ### `facilities`
 
@@ -204,7 +205,7 @@ Grain: one row per facility. Primary key: `facility_id`.
 | `facility_name_en` | text | no | English name |
 
 Rows: 9. The lookup is small in the current snapshot; facility coverage is
-1,089 estates.
+1,090 estates.
 
 ### `estate_mtr_lines`
 
@@ -247,7 +248,7 @@ Grain: one row per estate × month. Composite primary key:
 | `total_tx_amount` | real | yes | Total sale amount |
 | `total_rent_tx_amount` | real | yes | Total rent amount |
 
-Rows: 476,986 across 5,292 estates. Range: 1996-12 to 2025-08. This table
+Rows: 546,168 across 5,531 estates. Range: 1996-12 to 2026-09. This table
 contains both sale and rent aggregates; do not mix it with unit-level sale
 transactions without documenting the grain change.
 
@@ -265,7 +266,7 @@ Grain: one row per phase. Primary key: `phase_id`. Foreign key:
 | `phase_name_en` | text | no | English name |
 | `estate_id` | text | no | Parent estate |
 
-Rows: 516. Small estates may have no phase.
+Rows: 526. Small estates may have no phase.
 
 ### `buildings`
 
@@ -280,7 +281,7 @@ Grain: one row per building. Primary key: `building_id`. Foreign keys:
 | `estate_id` | text | no | Parent estate |
 | `phase_id` | text | yes | Parent phase; null when the estate has no phase |
 
-Rows: 29,911.
+Rows: 30,501.
 
 ## Units and transactions
 
@@ -300,8 +301,8 @@ Grain: one row per unit. Primary key: `unit_id`. Foreign key:
 | `sitting_room` | integer | yes | Sitting-room count, derived from transactions |
 | `building_id` | text | no | Parent building |
 
-Rows: 1,229,204. Coverage: 927,065 have `net_area > 0`; 302,085 have
-`net_area <= 0`; 54 are null. `bedroom` is present for 637,891 (51.9%).
+Rows: 1,236,321. Coverage: 939,383 have `net_area > 0`; 296,886 have
+`net_area <= 0`; 52 are null. `bedroom` is present for 653,055 (52.8%).
 
 ### `unit_features`
 
@@ -315,7 +316,7 @@ Grain: one row per unit × feature. Composite primary key:
 | `feature_name_zh` | text | yes | Chinese feature name |
 | `feature_name_en` | text | no | English feature name |
 
-Rows: 563,346 across 338,394 units. This table replaces the stale
+Rows: 586,041 across 350,770 units. This table replaces the stale
 `unit_facilities` name in older diagrams.
 
 ### `transactions`
@@ -393,8 +394,9 @@ The marts are derived, denormalized tables built from the raw model by
 `python scripts/build_marts.py`. They are dropped and recreated on every build;
 existing raw rows and values are preserved. The builder does add dashboard
 indexes, missing raw tables, and nullable additive columns (currently
-transaction sale type). Row counts below are from the 2026-11-09 reference snapshot
-unless marked "refreshed DB"; see `docs/baseline-stats.md` for that baseline.
+transaction sale type). Row counts below use the same refreshed 2026-12-02
+database as the rest of this document; the older Phase 0 figures are in
+`docs/baseline-stats.md`.
 
 ### `mart_estate_summary`
 
@@ -515,14 +517,15 @@ refreshed DB.
 | `bedroom` | integer | Bedroom count; missing on 12,399 rows |
 | `last_tx_date` / `last_price` / `last_net_ft_price` | date/real | Latest sale of this unit |
 | `sale_count_24m` | integer | Sales of this unit in the 24-month window |
-| `reference_price` | real | Median comparable net-ft price × `net_area` |
-| `reference_net_ft_price` | real | Median comparable net-ft price |
+| `reference_price` | real | Median similar-sale net-ft price × `net_area` |
+| `reference_net_ft_price` | real | Median similar-sale net-ft price |
 | `reference_basis` | text | Most specific segment used (see below) |
-| `comp_count` / `comp_from` / `comp_to` | integer/date | Comparable sample and its date window |
+| `comp_count` / `comp_from` / `comp_to` | integer/date | Similar-sale sample and its date window |
 
-Comparables are sales in the last 24 months with a positive net-ft price and net
-area. Bands are `lt400`, `400_699`, `700_999`, `1000plus` net sq ft. The basis
-falls back in this order, requiring at least five comps for the first four:
+Similar sales are transactions in the last 24 months with a positive net-ft
+price and net area. Bands are `lt400`, `400_699`, `700_999`, `1000plus` net sq
+ft. The basis falls back in this order, requiring at least five similar sales
+for the first four:
 `estate_bedroom_band` → `estate_band` → `district_bedroom_band` →
 `district_band` → `subregion_band`. The subregion fallback reports its true
 count even when below five. `reference_price` is an estimate, not an asking
