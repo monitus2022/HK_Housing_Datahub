@@ -83,6 +83,7 @@ describe("rent is not a sale price", () => {
       "出租大概每呎2萬以下 沙田",
       "租金每尺約2萬以下 沙田",
       "租金約每平方尺2萬以下 沙田",
+      "租金每尺2萬以下沙田",
     ]) {
       const spec = applied(parseQuery(text));
       expect(spec.filters.minNetFtPrice).toBe("");
@@ -198,6 +199,10 @@ describe("per-ft² price", () => {
       expect(english.filters.maxNetFtPrice).toBe(maximum);
       expect(english.filters.maxPrice).toBe("");
     }
+
+    const chineseChiRange = applied(parseQuery("每尺一萬五至二萬 沙田"));
+    expect(chineseChiRange.filters.minNetFtPrice).toBe("15000");
+    expect(chineseChiRange.filters.maxNetFtPrice).toBe("20000");
 
     const chineseChiFloor = applied(parseQuery("尺價一萬五以上 沙田"));
     expect(chineseChiFloor.filters.minNetFtPrice).toBe("15000");
@@ -442,6 +447,7 @@ describe("one utterance, one spec", () => {
     for (const [text, minimum, maximum] of [
       ["500尺 沙田", "500", "599"],
       ["500平方尺 沙田", "500", "599"],
+      ["500尺兩房", "500", "599"],
       ["500至700尺 沙田", "500", "700"],
       ["500尺以下 沙田", "", "500"],
       ["500尺以上 沙田", "500", ""],
