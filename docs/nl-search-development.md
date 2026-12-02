@@ -602,8 +602,10 @@ seeing the numbers is too late.
   ceiling, the one false filter the probe found. The filters are sale-only, so a
   rent budget is reported and never applied: `租金`, `月租`, `租價`, `租賃`,
   `出租`, `承租`, `租盤`, `租樓`, `租屋`, bare `租` and the English
-  `rent`/`rental`/`for rent`/`lease` all consume the amount and disclose. A real
-  rent mode needs its own filter and a separate price scale.
+  `rent`/`rental`/`for rent`/`lease` all consume the amount and disclose. A
+  `租約` followed by a sub-million amount is a tenancy budget too (`租約2萬以下`),
+  while `租約 600萬以下` stays a sale price. A real rent mode needs its own filter
+  and a separate price scale.
 - **Parking (`車位`, `parking`) is not in the facility list**, so it is
   unfilterable rather than unfiltered: there is no column to filter on. A row
   naming it stays `applied` on whatever else it names, with `Ignored: parking`

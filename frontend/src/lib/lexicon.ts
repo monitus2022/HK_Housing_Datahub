@@ -1354,10 +1354,24 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
   // (`每月租金`, `房租`, `我想租金`), so a CJK marker needs no leading boundary;
   // it keeps a trailing one so `租約` and `租金回報` are not matched as budgets.
   // English markers stay token-bound so `rent` cannot match inside a word.
-  const rental = consume(
-    rest,
-    /(?:(?:租金|月租|租價|租賃|出租|承租|租盤|租樓|租屋|租(?!約))(?:每月|每年)?(?: ?(?:每(?:平方|方)?呎|呎價))?(?: ?(?:約|大約|大概|around|about))?(?= |$|\d|[零〇一二兩两三四五六七八九十百千萬万]))|(?:(?:^| )(?:for rent|rent(?:al)?|lease)(?= |$))/,
+  // `租約2萬以下` is a tenancy budget, but `租約 600萬以下` is a sale under
+  // a tenancy. The magnitude separates them: monthly rents are below 1M.
+  const tenancy = new RegExp(
+    `租約 ?(?:約|大約|大概)? ?((?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬万]+) ?(?:萬|万|億|亿)?) ?(?:以下|或以下|以內|以内|樓下|楼下|以上|或以上|起)?(?= |$)`,
   );
+  const tenancyMatch = rest.match(tenancy);
+  const tenancyValue = tenancyMatch ? rateValue(tenancyMatch[1]) : null;
+  const tenancyRent =
+    tenancyValue !== null && tenancyValue > 0 && tenancyValue < 1_000_000
+      ? consume(rest, tenancy)
+      : null;
+
+  const rental =
+    tenancyRent ??
+    consume(
+      rest,
+      /(?:(?:租金|月租|租價|租賃|出租|承租|租盤|租樓|租屋|租(?!約))(?:每月|每年)?(?: ?(?:約|大約|大概|around|about))?(?: ?(?:每(?:平方|方)?呎|呎價))?(?: ?(?:約|大約|大概|around|about))?(?= |$|\d|[零〇一二兩两三四五六七八九十百千萬万]))|(?:(?:^| )(?:for rent|rent(?:al)?|lease)(?= |$))/,
+    );
   if (rental) {
     rest = rental.rest;
     const amount =

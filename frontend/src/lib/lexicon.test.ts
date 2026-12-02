@@ -78,10 +78,21 @@ describe("rent is not a sale price", () => {
       "租金每呎約2萬以下 沙田",
       "出租每呎大約2萬以下 沙田",
       "每月租金每呎約 2萬以下 沙田",
+      "租金約每呎2萬以下 沙田",
+      "出租大概每呎2萬以下 沙田",
     ]) {
       const spec = applied(parseQuery(text));
       expect(spec.filters.minNetFtPrice).toBe("");
       expect(spec.filters.maxNetFtPrice).toBe("");
+      expect(spec.filters.maxPrice).toBe("");
+      expect(spec.ignored).toContain("Rental (rent data is not filterable)");
+    }
+  });
+
+  it("reads 租約 with a sub-million amount as a tenancy budget", () => {
+    for (const text of ["租約2萬以下 沙田", "租約 15000 沙田"]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.minPrice).toBe("");
       expect(spec.filters.maxPrice).toBe("");
       expect(spec.ignored).toContain("Rental (rent data is not filterable)");
     }

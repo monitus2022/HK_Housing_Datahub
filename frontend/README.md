@@ -160,7 +160,8 @@ silently narrow the new one — and the result area always discloses what happen
 
 - A rent budget is **not** a sale price. `租金2萬以下` and `rent under 20k`
   disclose `Rental (rent data is not filterable)` and apply no price, because the
-  filters are sale-only and a 20,000 ceiling would silently return nothing.
+  filters are sale-only and a 20,000 ceiling would silently return nothing. The
+  same applies to `租約2萬以下`; a million-plus `租約 600萬以下` stays a sale price.
 - A **per-ft² rate** is not a sale price: `under 15k per sq ft`, `below $15,000
   psf` and `每呎一萬五以下` set the net-ft price filter, never `maxPrice`. The
   rate is matched before the absolute-price rule, so `15k` cannot become a sale
@@ -188,8 +189,8 @@ VITE_FEATURE_NL_SEARCH=true npm run build
 Cloudflare Pages sets the variable per environment. With the flag off the form
 and the parser are tree-shaken out of the bundle, but `gazetteer.json` is still
 imported for its module-level index. With the flag on the feature adds about
-28.74 kB raw / 9.15 kB gzipped over the flag-off build (420.28 kB / 123.89 kB off,
-449.02 kB / 133.04 kB on, measured at head). The flag is a build-time rollout switch, not a
+29.07 kB raw / 9.22 kB gzipped over the flag-off build (420.28 kB / 123.89 kB off,
+449.35 kB / 133.11 kB on, measured at head). The flag is a build-time rollout switch, not a
 code-splitting boundary.
 
 An estate name in the sentence is applied as the `q` text query, which is a
