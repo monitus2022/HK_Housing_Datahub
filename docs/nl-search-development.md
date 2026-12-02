@@ -1,7 +1,8 @@
 # Natural-language search — lexicon and model development
 
-How the single-line estate search (P3) decides what a sentence means, how flat
-size is judged, and how the reference model (P4/P5) will be built and gated.
+How the single-line search (P3) decides what a sentence means across the estate
+directory and the unit search, how flat size is judged, and how the reference
+model (P4/P5) will be built and gated.
 
 Epic: [#145](https://github.com/monitus2022/HK_Housing_Datahub/issues/145).
 This document is the repository-side record; the issue carries the discussion.
@@ -567,6 +568,14 @@ seeing the numbers is too late.
 - `school net N` sets the net **name**, because the filter is name-based and
   several nets share one; it therefore covers every net with that name and the UI
   says so.
+- **The spec is target-agnostic; application is not.** Estate search applies only
+  the static building attributes. Bedrooms, price, area and net-ft slots belong
+  to the Units view, where they filter flat rows and price slots apply to the
+  comparable reference price, so the estate view routes such a sentence instead
+  of turning it back into a latest-sale proxy.
+  `specToState` maps the estate subset and `specToUnitFilters` the unit
+  subset, which is why one parser and one student serve both grains. `most
+  active` is estate-only; Units discloses that it sorted by latest sale instead.
 - `shatn` resolves to the Sha Tin **district** (`301702`, with subregion `3017`
   filled in) while exact `Sha Tin` stops at the subregion `3017`; related rivals
   are excluded from the margin set, which is what produces the district.
@@ -574,9 +583,13 @@ seeing the numbers is too late.
   distance. Size hints are not capped.
 - **Neighbourhoods and station names are aliases, not new districts.** `葵芳`
   and `荔景` map to Kwai Chung (`301201`); `堅尼地城` maps to Hong Kong West
-  (`100102`); `半山` spans Mid-Levels Central and West and asks with hints;
+  (`100102`); `半山` spans Mid-Levels Central and West and asks with hints.
   `奧運站` resolves to the Olympic district (`200505`); a subregion base such as
-  `沙田站` resolves to the subregion. The English district
+  `沙田站` resolves to the subregion. Because estates carry no sub-district
+  field, a neighbourhood filters the whole district; curated sub-area aliases
+  are recorded in `geo.json` as `neighbourhoodAliases`, and the applied slot
+  says `葵芳 · within Kwai Chung district` rather than presenting the district
+  as the typed place. The English district
   label `North` is shadowed by the direction word, so that district is reached
   as `新界北` or `North District`. A named station with
   `近`/`near` is disclosed because the snapshot records MTR **line** membership,

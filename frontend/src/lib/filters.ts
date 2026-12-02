@@ -1,16 +1,17 @@
 import type { EstateSummary } from "../types";
 
+/**
+ * Static estate attributes only.
+ *
+ * Price, net area and bedrooms are unit attributes. They used to live here as
+ * proxies over the estate's latest transaction, which made a bedroom filter
+ * hide most estates and made a price range mean "the most recent sale", not
+ * "a flat you could buy". Unit-level filters live in `units.ts`.
+ */
 export interface EstateFilters {
   regionId: string;
   subregionId: string;
   districtId: string;
-  minPrice: string;
-  maxPrice: string;
-  minNetFtPrice: string;
-  maxNetFtPrice: string;
-  minNetArea: string;
-  maxNetArea: string;
-  bedrooms: string;
   mtrLine: string;
   schoolNet: string;
   /** Maximum building age in years; empty means no age filter. */
@@ -21,13 +22,6 @@ export const EMPTY_ESTATE_FILTERS: EstateFilters = {
   regionId: "",
   subregionId: "",
   districtId: "",
-  minPrice: "",
-  maxPrice: "",
-  minNetFtPrice: "",
-  maxNetFtPrice: "",
-  minNetArea: "",
-  maxNetArea: "",
-  bedrooms: "",
   mtrLine: "",
   schoolNet: "",
   maxBuildingAge: "",
@@ -40,34 +34,12 @@ function parseNumber(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function withinRange(
-  value: number | null,
-  minimum: string,
-  maximum: string,
-): boolean {
-  const low = parseNumber(minimum);
-  const high = parseNumber(maximum);
-  if (low === null && high === null) return true;
-  // Zero and negative prices/areas are unusable source values, not matches.
-  if (value === null || !Number.isFinite(value) || value <= 0) return false;
-  if (low !== null && value < low) return false;
-  if (high !== null && value > high) return false;
-  return true;
-}
-
 export function splitList(value: string | null): string[] {
   if (!value) return [];
   return value
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
-}
-
-function matchesBedrooms(estate: EstateSummary, bedrooms: string): boolean {
-  if (!bedrooms) return true;
-  if (estate.latest_bedroom === null) return false;
-  if (bedrooms === "4+") return estate.latest_bedroom >= 4;
-  return estate.latest_bedroom === Number(bedrooms);
 }
 
 /** First occupation within `maxAge` years. Unknown dates never match. */
@@ -97,32 +69,6 @@ export function matchesFilters(
   if (filters.districtId && estate.district_id !== filters.districtId) {
     return false;
   }
-  if (
-    !withinRange(estate.latest_tx_price, filters.minPrice, filters.maxPrice)
-  ) {
-    return false;
-  }
-  if (
-    !withinRange(
-      estate.latest_tx_net_ft_price,
-      filters.minNetFtPrice,
-      filters.maxNetFtPrice,
-    )
-  ) {
-    return false;
-  }
-  if (
-    !withinRange(
-      estate.latest_net_area,
-      filters.minNetArea,
-      filters.maxNetArea,
-    )
-  ) {
-    return false;
-  }
-  if (!matchesBedrooms(estate, filters.bedrooms)) {
-    return false;
-  }
   if (!matchesBuildingAge(estate, filters.maxBuildingAge)) {
     return false;
   }
@@ -145,10 +91,6 @@ export function activeFilterCount(filters: EstateFilters): number {
   let count = 0;
   // Location is one cascade, so it counts once regardless of depth.
   if (filters.regionId || filters.subregionId || filters.districtId) count += 1;
-  if (filters.minPrice || filters.maxPrice) count += 1;
-  if (filters.minNetFtPrice || filters.maxNetFtPrice) count += 1;
-  if (filters.minNetArea || filters.maxNetArea) count += 1;
-  if (filters.bedrooms) count += 1;
   if (filters.mtrLine) count += 1;
   if (filters.schoolNet) count += 1;
   if (filters.maxBuildingAge) count += 1;

@@ -33,23 +33,18 @@ import {
   parseQuery,
   warmEstateIndex,
   refineDirection,
+  specHasUnitSlots,
   specToState,
   type NlHint,
   type NlParse,
+  type NlSpec,
 } from "../lib/lexicon";
-import {
-  formatCompactHkd,
-  formatDate,
-  formatHkd,
-  formatNumber,
-} from "../lib/format";
+import { NlSearchBox } from "./NlSearchBox";
+import { formatDate, formatHkd, formatNumber } from "../lib/format";
 import { wikiUrl } from "../lib/wiki";
 import { isRowActivation } from "../lib/activation";
 
 const PAGE_SIZE = 25;
-
-/** Longest utterance the box accepts; the lexicon is not a chat window. */
-const NL_MAX_LENGTH = 120;
 
 const NL_ENABLED = import.meta.env.VITE_FEATURE_NL_SEARCH === "true";
 
@@ -78,6 +73,8 @@ function NlEstateWarmer({ estates }: { estates: EstateSummary[] }) {
 interface Props {
   estates: EstateSummary[];
   onSelect: (estate: EstateSummary) => void;
+  /** A sentence with unit slots belongs on the Units view. */
+  onOpenUnits: (spec: NlSpec, text: string, parse: NlParse) => void;
 }
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
@@ -86,8 +83,6 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "tx_count_12m", label: "Most active (12m)" },
   { value: "latest_tx_date", label: "Latest transaction" },
 ];
-
-const BEDROOM_OPTIONS = ["1", "2", "3", "4+"];
 
 function flag(label: string, active: boolean, title: string) {
   return (
@@ -123,19 +118,7 @@ function wikiFlag(estate: EstateSummary) {
   );
 }
 
-function rangeLabel(
-  minimum: string,
-  maximum: string,
-  formatter: (value: number | null) => string,
-): string {
-  const low = minimum ? formatter(Number(minimum)) : null;
-  const high = maximum ? formatter(Number(maximum)) : null;
-  if (low && high) return `${low} – ${high}`;
-  if (low) return `≥ ${low}`;
-  return `≤ ${high}`;
-}
-
-export function EstateSearch({ estates, onSelect }: Props) {
+export function EstateSearch({ estates, onSelect, onOpenUnits }: Props) {
   const [state, setState] = useState<SearchState>(() =>
     searchStateFromParams(window.location.search),
   );
@@ -164,8 +147,7 @@ export function EstateSearch({ estates, onSelect }: Props) {
     () =>
       estates.some(
         (estate) =>
-          estate.latest_net_area !== undefined ||
-          estate.mtr_lines !== undefined,
+          estate.mtr_lines !== undefined || estate.school_nets !== undefined,
       ),
     [estates],
   );
@@ -234,9 +216,17 @@ export function EstateSearch({ estates, onSelect }: Props) {
     setNlParse(parse);
     // Only a parsed spec replaces the query. A refusal or an unresolved
     // sentence leaves the current result set untouched.
-    if (parse.spec && (parse.kind === "applied" || parse.kind === "ambiguous")) {
-      setState(specToState(parse.spec));
+    if (!parse.spec || (parse.kind !== "applied" && parse.kind !== "ambiguous")) {
+      return;
     }
+    // A bedroom, price or area sentence is a flat query. Applying it to estate
+    // cards would turn it back into a latest-transaction proxy, so the Units
+    // view takes the same spec instead of silently dropping the slot.
+    if (specHasUnitSlots(parse.spec)) {
+      onOpenUnits(parse.spec, text, parse);
+      return;
+    }
+    setState(specToState(parse.spec));
   };
 
   const applyHint = (hint: NlHint) => {
@@ -252,6 +242,10 @@ export function EstateSearch({ estates, onSelect }: Props) {
       });
       if (refined.spec) {
         setNlParse(refined);
+        if (specHasUnitSlots(refined.spec)) {
+          onOpenUnits(refined.spec, nlText, refined);
+          return;
+        }
         setState(specToState(refined.spec));
         return;
       }
@@ -262,13 +256,18 @@ export function EstateSearch({ estates, onSelect }: Props) {
     const stillAsking =
       nlParse.kind === "ambiguous" &&
       next.hints.some((item) => item.kind === "place");
-    setState(specToState(next));
-    setNlParse({
+    const nextParse: NlParse = {
       ...nlParse,
       kind: stillAsking ? "ambiguous" : "applied",
       question: stillAsking ? nlParse.question : null,
       spec: next,
-    });
+    };
+    if (specHasUnitSlots(next)) {
+      onOpenUnits(next, nlText, nextParse);
+      return;
+    }
+    setState(specToState(next));
+    setNlParse(nextParse);
   };
 
   const chips: { label: string; clear: () => void }[] = [];
@@ -280,43 +279,6 @@ export function EstateSearch({ estates, onSelect }: Props) {
       // to a parent that the district selection derived.
       clear: () =>
         updateFilter({ regionId: "", subregionId: "", districtId: "" }),
-    });
-  }
-  if (filters.minPrice || filters.maxPrice) {
-    chips.push({
-      label: `Price ${rangeLabel(
-        filters.minPrice,
-        filters.maxPrice,
-        formatCompactHkd,
-      )}`,
-      clear: () => updateFilter({ minPrice: "", maxPrice: "" }),
-    });
-  }
-  if (filters.minNetFtPrice || filters.maxNetFtPrice) {
-    chips.push({
-      label: `Net ft ${rangeLabel(
-        filters.minNetFtPrice,
-        filters.maxNetFtPrice,
-        formatCompactHkd,
-      )}`,
-      clear: () =>
-        updateFilter({ minNetFtPrice: "", maxNetFtPrice: "" }),
-    });
-  }
-  if (filters.minNetArea || filters.maxNetArea) {
-    chips.push({
-      label: `Area ${rangeLabel(
-        filters.minNetArea,
-        filters.maxNetArea,
-        (value) => (value === null ? "" : `${formatNumber(value)} ft²`),
-      )}`,
-      clear: () => updateFilter({ minNetArea: "", maxNetArea: "" }),
-    });
-  }
-  if (filters.bedrooms) {
-    chips.push({
-      label: `${filters.bedrooms} bed`,
-      clear: () => updateFilter({ bedrooms: "" }),
     });
   }
   if (filters.maxBuildingAge) {
@@ -339,15 +301,16 @@ export function EstateSearch({ estates, onSelect }: Props) {
   }
 
   return (
-    <section className="panel" aria-label="Estate search">
+    <section className="panel" aria-label="Estate directory">
       <div className="panel-heading">
         <div>
-          <p className="eyebrow">Explore</p>
-          <h2>Estate search</h2>
+          <p className="eyebrow">Directory</p>
+          <h2>Estates</h2>
           <p className="muted">
-            Search by name, region, subregion, district, price, size, MTR line,
-            or school net, then open an estate for its price history and recent
-            transactions.
+            Browse the estate directory by name, region, subregion, district,
+            MTR line, school net or building age. Bedrooms, size and price are
+            properties of flats, so they live in the Units view. Open an estate
+            for its price history and recent sales.
           </p>
         </div>
         <p className="result-count">
@@ -357,97 +320,14 @@ export function EstateSearch({ estates, onSelect }: Props) {
 
       {NL_ENABLED ? <NlEstateWarmer estates={estates} /> : null}
       {NL_ENABLED ? (
-        <form
-          className="nl-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            submitNl(nlText);
-          }}
-        >
-          <label className="field field-grow">
-            <span>Describe a search</span>
-            <input
-              type="text"
-              value={nlText}
-              maxLength={NL_MAX_LENGTH}
-              onChange={(event) => setNlText(event.target.value)}
-              placeholder="e.g. 2 bedroom flat in TKO"
-              autoComplete="off"
-              aria-describedby="nl-help"
-            />
-          </label>
-          <button
-            type="submit"
-            className="button"
-            disabled={!nlText.trim()}
-          >
-            Apply
-          </button>
-          <p className="nl-help" id="nl-help">
-            One sentence, one search. It runs in your browser, and anything it
-            cannot use is listed below rather than guessed.
-          </p>
-        </form>
-      ) : null}
-
-      {NL_ENABLED && nlParse ? (
-        <div className="nl-result" role="status">
-          {nlParse.kind === "refused" ? (
-            <p className="nl-note nl-note-warn">
-              “{nlParse.term}” is outside Hong Kong’s housing market, so nothing
-              was applied.
-            </p>
-          ) : null}
-          {nlParse.kind === "unresolved" ? (
-            <p className="nl-note nl-note-warn">
-              No filter could be read from that sentence
-              {nlParse.term ? ` (“${nlParse.term}”)` : ""}, so nothing changed.
-            </p>
-          ) : null}
-          {nlParse.spec && nlParse.spec.hints.length > 0 ? (
-            <div className="nl-note">
-              <p>
-                {nlParse.kind === "ambiguous" && nlParse.question
-                  ? nlParse.question
-                  : "Different size?"}
-              </p>
-              <div className="nl-hints">
-                {nlParse.spec.hints.map((hint) => (
-                  <button
-                    key={`${hint.level}-${hint.label}-${hint.detail}`}
-                    type="button"
-                    className="nl-hint"
-                    onClick={() => applyHint(hint)}
-                  >
-                    {hint.label} <span>{hint.detail}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-          {nlParse.spec && nlParse.spec.applied.length > 0 ? (
-            <p className="nl-note">
-              Interpreted as:{" "}
-              {nlParse.spec.applied.map((slot, index) => (
-                <span key={`${slot.field}-${index}`}>
-                  {index > 0 ? " · " : ""}
-                  {slot.field}: {slot.value}
-                  {slot.defaulted ? " (default)" : ""}
-                </span>
-              ))}
-            </p>
-          ) : null}
-          {nlParse.spec && nlParse.spec.ignored.length > 0 ? (
-            <p className="nl-note">
-              Ignored: {nlParse.spec.ignored.join("; ")}
-            </p>
-          ) : null}
-          {nlParse.spec && nlParse.spec.unrecognised.length > 0 ? (
-            <p className="nl-note">
-              Unrecognised: {nlParse.spec.unrecognised.join(", ")}
-            </p>
-          ) : null}
-        </div>
+        <NlSearchBox
+          text={nlText}
+          onTextChange={setNlText}
+          onSubmit={() => submitNl(nlText)}
+          parse={nlParse}
+          onHint={applyHint}
+          placeholder="e.g. 太古城 near the island line"
+        />
       ) : null}
 
       <div className="controls">
@@ -569,78 +449,6 @@ export function EstateSearch({ estates, onSelect }: Props) {
           Filters{filterCount > 0 ? ` (${filterCount})` : ""}
         </summary>
         <div className="filter-grid">
-          <label className="field">
-            <span>Min price (HKD)</span>
-            <input
-              type="number"
-              min="0"
-              inputMode="numeric"
-              value={filters.minPrice}
-              onChange={(event) =>
-                updateFilter({ minPrice: event.target.value })
-              }
-            />
-          </label>
-          <label className="field">
-            <span>Max price (HKD)</span>
-            <input
-              type="number"
-              min="0"
-              inputMode="numeric"
-              value={filters.maxPrice}
-              onChange={(event) =>
-                updateFilter({ maxPrice: event.target.value })
-              }
-            />
-          </label>
-          <label className="field">
-            <span>Min net ft price</span>
-            <input
-              type="number"
-              min="0"
-              inputMode="numeric"
-              value={filters.minNetFtPrice}
-              onChange={(event) =>
-                updateFilter({ minNetFtPrice: event.target.value })
-              }
-            />
-          </label>
-          <label className="field">
-            <span>Max net ft price</span>
-            <input
-              type="number"
-              min="0"
-              inputMode="numeric"
-              value={filters.maxNetFtPrice}
-              onChange={(event) =>
-                updateFilter({ maxNetFtPrice: event.target.value })
-              }
-            />
-          </label>
-          <label className="field">
-            <span>Min net area (ft²)</span>
-            <input
-              type="number"
-              min="0"
-              inputMode="numeric"
-              value={filters.minNetArea}
-              onChange={(event) =>
-                updateFilter({ minNetArea: event.target.value })
-              }
-            />
-          </label>
-          <label className="field">
-            <span>Max net area (ft²)</span>
-            <input
-              type="number"
-              min="0"
-              inputMode="numeric"
-              value={filters.maxNetArea}
-              onChange={(event) =>
-                updateFilter({ maxNetArea: event.target.value })
-              }
-            />
-          </label>
           {supportsAge ? (
             <label className="field">
               <span>Max building age (years)</span>
@@ -655,22 +463,6 @@ export function EstateSearch({ estates, onSelect }: Props) {
               />
             </label>
           ) : null}
-          <label className="field">
-            <span>Bedrooms (latest)</span>
-            <select
-              value={filters.bedrooms}
-              onChange={(event) =>
-                updateFilter({ bedrooms: event.target.value })
-              }
-            >
-              <option value="">Any</option>
-              {BEDROOM_OPTIONS.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          </label>
           <label className="field">
             <span>MTR line</span>
             <select
@@ -705,9 +497,8 @@ export function EstateSearch({ estates, onSelect }: Props) {
           </label>
         </div>
         <p className="muted filter-hint">
-          Bedrooms and area use the latest transaction; estates without a usable
-          value (about 47% of units lack a bedroom) are excluded while that filter
-          is active.
+          These are building attributes. To filter flats by bedrooms, sold
+          price or size, open the Units view.
         </p>
       </details>
       ) : (

@@ -278,6 +278,7 @@ def test_marts_row_counts_and_known_values(tmp_path):
         "mart_district_monthly": 5,
         "mart_estate_monthly": 5,
         "mart_transaction_recent": 3,
+        "mart_unit_recent": 1,
         "mart_coverage": 2,
         "mart_district_price_bands": 5,
         "mart_segment_summary": 8,
@@ -389,6 +390,24 @@ def test_marts_row_counts_and_known_values(tmp_path):
     assert [row["tx_id"] for row in recent] == ["T1", "T2", "T3"]
     assert recent[1]["tx_date"] == "2024-06-15"
 
+    units = read_rows(
+        db_path,
+        "SELECT * FROM mart_unit_recent ORDER BY unit_id",
+    )
+    assert len(units) == 1
+    unit = units[0]
+    assert unit["unit_id"] == "U1"
+    assert unit["last_tx_date"] == "2025-01-15"
+    assert unit["last_price"] == 1_300_000
+    assert unit["sale_count_24m"] == 3
+    # Three comps in the same area band, below the five-comp threshold, so the
+    # estimate falls back to the subregion band; median net-ft 12,000 x 400 ft².
+    assert unit["reference_basis"] == "subregion_band"
+    assert unit["comp_count"] == 3
+    assert unit["reference_net_ft_price"] == 12_000
+    assert unit["reference_price"] == 4_800_000
+    assert unit["comp_from"] == "2024-01-15"
+
     coverage = read_rows(
         db_path,
         "SELECT * FROM mart_coverage ORDER BY estate_id",
@@ -495,3 +514,94 @@ def test_cli_missing_database_returns_2(tmp_path):
         )
         == 2
     )
+
+
+def test_district_bedroom_median_uses_district_grain(tmp_path):
+    """A multi-estate district must not average estate-level medians.
+
+    E1 has three comps [10k, 12k, 13k]; a second estate in the same district
+    adds [20k, 30k]. The true district median is 13k, while averaging the two
+    estate medians would give 18.5k.
+    """
+    db_path = tmp_path / "marts.db"
+    seed_db(db_path)
+    con = sqlite3.connect(db_path)
+    try:
+        insert(
+            con,
+            "estates",
+            estate_id="E3",
+            estate_name_zh="屋苑三",
+            estate_name_en="Estate Three",
+            region_id="R1",
+            subregion_id="S1",
+            district_id="D1",
+            address_zh=None,
+            address_en="3 Test Road",
+            first_op_date="2002-01-01 00:00:00",
+            last_op_date=None,
+            latitude=22.5,
+            longitude=114.3,
+        )
+        insert(
+            con,
+            "buildings",
+            building_id="B3",
+            building_name_zh="Building Three",
+            building_name_en="Building Three",
+            estate_id="E3",
+            phase_id=None,
+        )
+        insert(
+            con,
+            "units",
+            unit_id="U3",
+            floor="8",
+            flat="C",
+            area=600.0,
+            net_area=500.0,
+            bedroom=2,
+            sitting_room=1,
+            building_id="B3",
+        )
+        insert(
+            con,
+            "units",
+            unit_id="U4",
+            floor="9",
+            flat="D",
+            area=600.0,
+            net_area=500.0,
+            bedroom=2,
+            sitting_room=1,
+            building_id="B3",
+        )
+        for tx_id, tx_date, net_ft, unit_id in [
+            ("T5", "2024-05-01", 20_000.0, "U3"),
+            ("T6", "2024-08-01", 30_000.0, "U4"),
+        ]:
+            insert(
+                con,
+                "transactions",
+                tx_id=tx_id,
+                tx_date=tx_date,
+                price=10_000_000.0,
+                last_tx_date=None,
+                gain=None,
+                net_ft_price=net_ft,
+                unit_id=unit_id,
+            )
+        con.commit()
+    finally:
+        con.close()
+
+    wiki_dir = make_wiki_dir(tmp_path)
+    build(db_path, wiki_dir)
+    unit = read_rows(
+        db_path,
+        "SELECT * FROM mart_unit_recent WHERE unit_id='U1'",
+    )[0]
+    assert unit["reference_basis"] == "district_bedroom_band"
+    assert unit["comp_count"] == 5
+    assert unit["reference_net_ft_price"] == 13_000
+    assert unit["reference_price"] == 5_200_000

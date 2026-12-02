@@ -190,7 +190,8 @@
         "香港仔",
         "鴨脷洲",
         "黃竹坑"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200602",
@@ -203,7 +204,8 @@
         "Sham Shui Po",
         "深水埗",
         "長沙灣"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200802",
@@ -218,7 +220,8 @@
         "新蒲崗",
         "牛池灣",
         "鑽石山"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301802",
@@ -229,7 +232,8 @@
       "aliases": [
         "Discovery Bay",
         "愉景灣"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301404",
@@ -244,7 +248,8 @@
         "加州",
         "葡萄園",
         "錦綉"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "201001",
@@ -255,7 +260,8 @@
       "aliases": [
         "Hang Hau",
         "坑口"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "100205",
@@ -268,7 +274,8 @@
         "Jardine's Lookout",
         "渣甸山",
         "跑馬地"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200902",
@@ -279,7 +286,8 @@
       "aliases": [
         "Ho Man Tin",
         "何文田"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "100102",
@@ -290,6 +298,11 @@
       "aliases": [
         "Hong Kong West",
         "港島西",
+        "堅尼地城",
+        "西營盤",
+        "石塘咀"
+      ],
+      "neighbourhoodAliases": [
         "堅尼地城",
         "西營盤",
         "石塘咀"
@@ -305,6 +318,9 @@
         "Hung Hom",
         "紅磡",
         "黃埔"
+      ],
+      "neighbourhoodAliases": [
+        "黃埔"
       ]
     },
     {
@@ -316,7 +332,8 @@
       "aliases": [
         "Hung Shui Kiu",
         "洪水橋"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200906",
@@ -327,7 +344,8 @@
       "aliases": [
         "Kai Tak",
         "啟德"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301701",
@@ -340,7 +358,8 @@
         "Kau To Shan",
         "九肚山",
         "火炭"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200503",
@@ -351,7 +370,8 @@
       "aliases": [
         "Kingspark",
         "京士柏"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200701",
@@ -362,7 +382,8 @@
       "aliases": [
         "Kowloon Bay",
         "九龍灣"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200905",
@@ -373,7 +394,8 @@
       "aliases": [
         "Kowloon City",
         "九龍城"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200504",
@@ -384,7 +406,8 @@
       "aliases": [
         "Kowloon Station",
         "九龍站"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200903",
@@ -397,7 +420,8 @@
         "Kowloon Tong",
         "九龍塘",
         "筆架山"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301201",
@@ -408,6 +432,13 @@
       "aliases": [
         "Kwai Chung",
         "葵涌",
+        "葵芳",
+        "荔景",
+        "葵興",
+        "葵盛",
+        "大窩口"
+      ],
+      "neighbourhoodAliases": [
         "葵芳",
         "荔景",
         "葵興",
@@ -429,6 +460,9 @@
         "藍田",
         "觀塘",
         "牛頭角"
+      ],
+      "neighbourhoodAliases": [
+        "牛頭角"
       ]
     },
     {
@@ -440,7 +474,8 @@
       "aliases": [
         "Lai Chi Kok",
         "荔枝角"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301801",
@@ -456,6 +491,11 @@
         "長洲",
         "南丫島",
         "坪洲"
+      ],
+      "neighbourhoodAliases": [
+        "長洲",
+        "南丫島",
+        "坪洲"
       ]
     },
     {
@@ -468,6 +508,9 @@
         "Lohas Park",
         "康城",
         "日出康城"
+      ],
+      "neighbourhoodAliases": [
+        "日出康城"
       ]
     },
     {
@@ -479,7 +522,8 @@
       "aliases": [
         "Ma On Shan",
         "馬鞍山"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301103",
@@ -490,7 +534,8 @@
       "aliases": [
         "Ma Wan",
         "馬灣"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200604",
@@ -501,7 +546,8 @@
       "aliases": [
         "Mei Foo",
         "美孚"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "100101",
@@ -514,7 +560,8 @@
         "Mid-Levels Central",
         "中半山",
         "金鐘"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "100103",
@@ -525,7 +572,8 @@
       "aliases": [
         "Mid-Levels West",
         "西半山"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200508",
@@ -538,7 +586,8 @@
         "Yau Ma Tei",
         "旺角",
         "油麻地"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301502",
@@ -550,7 +599,8 @@
         "North",
         "新界北",
         "North District"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "100408",
@@ -564,6 +614,9 @@
         "北角",
         "北角半山",
         "炮台山"
+      ],
+      "neighbourhoodAliases": [
+        "炮台山"
       ]
     },
     {
@@ -575,7 +628,8 @@
       "aliases": [
         "Olympic",
         "奧運"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "201007",
@@ -586,7 +640,8 @@
       "aliases": [
         "Po Lam",
         "寶琳"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "100403",
@@ -597,7 +652,8 @@
       "aliases": [
         "Quarry Bay",
         "鰂魚涌"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "100303",
@@ -610,6 +666,9 @@
         "Residence Bel-Air",
         "薄扶林",
         "貝沙灣",
+        "數碼港"
+      ],
+      "neighbourhoodAliases": [
         "數碼港"
       ]
     },
@@ -624,7 +683,8 @@
         "Sai Kung",
         "清水灣",
         "西貢"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301102",
@@ -637,7 +697,8 @@
         "Tsing Lung Tau",
         "深井",
         "青龍頭"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301702",
@@ -648,6 +709,10 @@
       "aliases": [
         "Shatin",
         "沙田",
+        "大圍",
+        "石門"
+      ],
+      "neighbourhoodAliases": [
         "大圍",
         "石門"
       ]
@@ -663,7 +728,8 @@
         "Shau Kei Wan",
         "柴灣",
         "筲箕灣"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301501",
@@ -676,7 +742,8 @@
         "Sheung Shui",
         "上水",
         "粉嶺"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "100104",
@@ -688,6 +755,11 @@
         "Central",
         "Sheung Wan",
         "中上環",
+        "中環",
+        "上環",
+        "香港站"
+      ],
+      "neighbourhoodAliases": [
         "中環",
         "上環",
         "香港站"
@@ -706,7 +778,8 @@
         "大潭",
         "淺水灣",
         "赤柱"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200506",
@@ -717,7 +790,8 @@
       "aliases": [
         "Tai Kok Tsui",
         "大角咀"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301601",
@@ -728,6 +802,11 @@
       "aliases": [
         "Tai Po",
         "大埔",
+        "大埔墟",
+        "太和",
+        "白石角"
+      ],
+      "neighbourhoodAliases": [
         "大埔墟",
         "太和",
         "白石角"
@@ -744,7 +823,8 @@
         "Taikoo",
         "太古",
         "西灣河"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "100105",
@@ -755,7 +835,8 @@
       "aliases": [
         "The Peak",
         "山頂"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "100204",
@@ -766,7 +847,8 @@
       "aliases": [
         "Tin Hau",
         "天后"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301401",
@@ -777,7 +859,8 @@
       "aliases": [
         "Tin Shui Wai",
         "天水圍"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "201004",
@@ -788,7 +871,8 @@
       "aliases": [
         "Tiu Keng Leng",
         "調景嶺"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200904",
@@ -799,7 +883,8 @@
       "aliases": [
         "To Kwa Wan",
         "土瓜灣"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "201006",
@@ -810,7 +895,8 @@
       "aliases": [
         "Tseung Kwan O Town Centre",
         "將軍澳市中心"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "200501",
@@ -821,7 +907,8 @@
       "aliases": [
         "Tsim Sha Tsui",
         "尖沙咀"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301202",
@@ -832,7 +919,8 @@
       "aliases": [
         "Tsing Yi",
         "青衣"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301101",
@@ -843,7 +931,8 @@
       "aliases": [
         "Tsuen Wan",
         "荃灣"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301301",
@@ -854,7 +943,8 @@
       "aliases": [
         "Tuen Mun",
         "屯門"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301803",
@@ -865,7 +955,8 @@
       "aliases": [
         "Tung Chung",
         "東涌"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "100203",
@@ -878,6 +969,9 @@
         "Wan Chai",
         "灣仔",
         "銅鑼灣",
+        "大坑"
+      ],
+      "neighbourhoodAliases": [
         "大坑"
       ]
     },
@@ -893,6 +987,9 @@
         "樂富",
         "黃大仙",
         "慈雲山"
+      ],
+      "neighbourhoodAliases": [
+        "慈雲山"
       ]
     },
     {
@@ -906,7 +1003,8 @@
         "Yau Yat Chuen",
         "又一村",
         "石硤尾"
-      ]
+      ],
+      "neighbourhoodAliases": []
     },
     {
       "id": "301402",
@@ -917,7 +1015,8 @@
       "aliases": [
         "Yuen Long",
         "元朗"
-      ]
+      ],
+      "neighbourhoodAliases": []
     }
   ]
 }

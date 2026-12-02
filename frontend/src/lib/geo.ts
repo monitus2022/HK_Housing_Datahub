@@ -35,6 +35,8 @@ export interface GeoDistrict {
   subregionId: string;
   estates: number;
   aliases: string[];
+  /** Curated sub-area names; the filter is still the whole district. */
+  neighbourhoodAliases?: string[];
 }
 
 /** A partial location filter. Every field is optional; empty means "all". */
@@ -66,6 +68,22 @@ export function subregionById(id: string): GeoSubregion | undefined {
 
 export function districtById(id: string): GeoDistrict | undefined {
   return DISTRICT_BY_ID.get(id);
+}
+
+/**
+ * True when `text` names a curated area inside the district.
+ *
+ * Estate records carry no sub-district field, so such a name filters the whole
+ * district; the lexicon uses this to say so instead of presenting the district
+ * name as if it were the area the user typed.
+ */
+export function isNeighbourhoodAlias(
+  districtId: string,
+  text: string,
+): boolean {
+  const aliases = districtById(districtId)?.neighbourhoodAliases ?? [];
+  const key = normalisePlace(text);
+  return aliases.some((alias) => normalisePlace(alias) === key);
 }
 
 /** Subregions under a region; all subregions when `regionId` is empty. */

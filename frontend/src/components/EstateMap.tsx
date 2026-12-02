@@ -151,7 +151,7 @@ export function EstateMap({
           {
             radius: isFocused ? 8 : 5,
             weight: isFocused ? 3 : 1,
-            color: isFocused ? "#123f3a" : "#ffffff",
+            color: isFocused ? "#0a1a3a" : "#ffffff",
             fillColor: cluster.bucket.color,
             fillOpacity: 0.92,
             className: isFocused ? "map-marker-focus" : undefined,

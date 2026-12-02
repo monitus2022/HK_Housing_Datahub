@@ -7,8 +7,8 @@ an immutable versioned snapshot and explored through a static React dashboard.
 **[Live demo →](https://hk-housing.monitus.org)**
 
 [![CI](https://github.com/monitus2022/HK_Housing_Datahub/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/monitus2022/HK_Housing_Datahub/actions/workflows/ci-cd.yml)
-[![Snapshot](https://img.shields.io/badge/snapshot-schema%208-0b5b54)](https://hk-housing-datahub.monitus.org/dashboard/manifest.json)
-[![Tests](https://img.shields.io/badge/tests-offline-0b5b54)](#checks)
+[![Snapshot](https://img.shields.io/badge/snapshot-schema%209-1e40af)](https://hk-housing-datahub.monitus.org/dashboard/manifest.json)
+[![Tests](https://img.shields.io/badge/tests-offline-1e40af)](#checks)
 [![Docs](https://img.shields.io/badge/docs-4b5563)](docs/architecture.md)
 
 ![Market overview: KPI strip, sale-versus-rent pulse, and snapshot coverage](docs/assets/overview.png)
@@ -23,9 +23,9 @@ a property portal, a government department, and Wikipedia:
   benchmark workbooks.
 - **Model** — one SQLite schema with idempotent upserts, additive migrations,
   and run metadata. Quality gates and coverage audits run read-only.
-- **Analyze** — seven materialized marts: estate summaries, district monthly
-  series, price bands, segment summaries, estate history, coverage, and recent
-  transactions.
+- **Analyze** — eight materialized marts: estate summaries, district monthly
+  series, price bands, segment summaries, estate history, coverage, recent
+  transactions, and the unit-grain summary with reference prices.
 - **Embed** — Chinese Wikipedia text is chunked and embedded in ChromaDB for
   retrieval-augmented use.
 - **Serve** — a versioned, immutable snapshot on R2 with a manifest contract,
@@ -58,7 +58,7 @@ a property portal, a government department, and Wikipedia:
 - **Tested offline**: fixture-based crawler tests, mart and snapshot tests, and
   frontend helper tests run without network access or cloud credentials.
 
-![Natural-language estate search: one sentence, three applied filters, and every inferred term named](docs/assets/nl-search-applied.png)
+![Natural-language search: one sentence, three applied filters, and every inferred term named](docs/assets/nl-search-applied.png)
 
 The estate drawer shows an RVD benchmark for the estate's region and
 saleable-area class — explicitly labelled as an official aggregate, not the
@@ -322,11 +322,14 @@ VITE_FEATURE_NL_SEARCH=true npm run dev
 ```
 
 The frontend opens on a visual market overview with KPIs, a sale/rent pulse,
-a district league table, and a yield scatter. It also covers estate search and
-detail (including natural-language queries, an RVD regional benchmark, price
-history, and recent transactions), district trends with level/index/change views
-and comparisons,
-an estate map, recent transactions, and the data catalogue. The map clusters
+a district league table, and a yield scatter. It also covers an estate
+directory and detail (natural-language queries, an RVD regional benchmark,
+price history and recent sales), a unit search over flats sold in the last 24
+months with comparable-based reference prices, district trends with
+level/index/change views and comparisons, an estate map,
+and the data catalogue. The two search views are deliberately separate: estates
+filter on static building attributes, while bedrooms, size and the reference
+budget filter flat rows. The map clusters
 nearby estates at low zoom and links selections with the estate list and
 drawer. See [`frontend/README.md`](frontend/README.md) and
 [`docs/deployment.md`](docs/deployment.md) for Cloudflare Pages/R2 setup.
@@ -461,9 +464,9 @@ serving contract is in [`docs/serving.md`](docs/serving.md).
    upserts, quality checks, tests/CI, analytics marts, serving snapshot/publish,
    and final handoff. *(implemented; see PRs #24–#30 and the Phase 8 PR)*
 2. Phase 7: optional sample database. *(deferred)*
-3. Frontend v2: overview, estate search and detail (price history, recent
-   transactions, `?estate=` deep links), district price trends, estate map, and
-   recent transactions. *(implemented; see [`frontend/README.md`](frontend/README.md))*
+3. Frontend v2: overview, estate directory and detail (price history, recent
+   sales, `?estate=` deep links), unit search with reference prices, district
+   price trends, and the estate map. *(implemented; see [`frontend/README.md`](frontend/README.md))*
 4. Add preview-origin CORS if preview deployments are needed. The refreshed
    snapshot is published and the frontend is deployed.
 5. Incremental crawls, monitoring, optional Parquet for external analytics, and

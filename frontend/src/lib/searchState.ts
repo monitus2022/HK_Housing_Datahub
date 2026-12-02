@@ -1,10 +1,8 @@
 import type { SortKey } from "./estates";
-import {
-  EMPTY_ESTATE_FILTERS,
-  type EstateFilters,
-} from "./filters";
+import { EMPTY_ESTATE_FILTERS, type EstateFilters } from "./filters";
 import { subregionById, scopeForDistrict } from "./geo";
 
+/** Estate-search state. Unit filters live in `units.ts`. */
 export interface SearchState {
   query: string;
   sort: SortKey;
@@ -24,19 +22,20 @@ const SORTS: SortKey[] = [
   "latest_tx_date",
 ];
 
+/**
+ * Params the estate view owns.
+ *
+ * Unit-only params (price, area, bedrooms, dates) are deliberately not listed:
+ * the estate view neither reads nor deletes them, so switching tabs keeps the
+ * other view's filters. A link with unit params and no `view` is routed to the
+ * Units view before this runs.
+ */
 const PARAM_KEYS = [
   "q",
   "sort",
   "region",
   "subregion",
   "district",
-  "minPrice",
-  "maxPrice",
-  "minNetFtPrice",
-  "maxNetFtPrice",
-  "minNetArea",
-  "maxNetArea",
-  "bedrooms",
   "mtr",
   "school",
   "maxAge",
@@ -69,13 +68,6 @@ export function searchStateFromParams(search: string): SearchState {
         derived?.regionId ?? subregionRegion ?? params.get("region") ?? "",
       subregionId: derived?.subregionId ?? subregionParam,
       districtId,
-      minPrice: params.get("minPrice") ?? "",
-      maxPrice: params.get("maxPrice") ?? "",
-      minNetFtPrice: params.get("minNetFtPrice") ?? "",
-      maxNetFtPrice: params.get("maxNetFtPrice") ?? "",
-      minNetArea: params.get("minNetArea") ?? "",
-      maxNetArea: params.get("maxNetArea") ?? "",
-      bedrooms: params.get("bedrooms") ?? "",
       mtrLine: params.get("mtr") ?? "",
       schoolNet: params.get("school") ?? "",
       maxBuildingAge: params.get("maxAge") ?? "",
@@ -98,17 +90,6 @@ export function searchStateToSearch(
   if (filters.regionId) params.set("region", filters.regionId);
   if (filters.subregionId) params.set("subregion", filters.subregionId);
   if (filters.districtId) params.set("district", filters.districtId);
-  if (filters.minPrice) params.set("minPrice", filters.minPrice);
-  if (filters.maxPrice) params.set("maxPrice", filters.maxPrice);
-  if (filters.minNetFtPrice) {
-    params.set("minNetFtPrice", filters.minNetFtPrice);
-  }
-  if (filters.maxNetFtPrice) {
-    params.set("maxNetFtPrice", filters.maxNetFtPrice);
-  }
-  if (filters.minNetArea) params.set("minNetArea", filters.minNetArea);
-  if (filters.maxNetArea) params.set("maxNetArea", filters.maxNetArea);
-  if (filters.bedrooms) params.set("bedrooms", filters.bedrooms);
   if (filters.mtrLine) params.set("mtr", filters.mtrLine);
   if (filters.maxBuildingAge) params.set("maxAge", filters.maxBuildingAge);
   if (filters.schoolNet) params.set("school", filters.schoolNet);

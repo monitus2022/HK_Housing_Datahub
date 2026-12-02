@@ -3,7 +3,7 @@
 This document explains the grain, keys, and caveats of the current SQLite
 model. The ER diagram is [`db.dbml`](db.dbml); the SQLAlchemy models in
 `src/models/agency/sql_db.py` and `src/models/rvd/sql_db.py` are the source of
-truth. `pipeline_runs`, the seven analytics marts, and the four RVD benchmark
+truth. `pipeline_runs`, the eight analytics marts, and the four RVD benchmark
 tables are current tables; only the deferred ML mart is planned.
 Dataset purpose, provenance, licences, refresh cadence, per-table row counts,
 and column-level schema detail live in the generated
@@ -500,6 +500,34 @@ Caveats: the 24-month window is relative to the latest transaction date in the
 snapshot, not the current date. The serving export keeps the display columns
 (`tx_date`, `price`, `net_ft_price`, `mkt_type`, estate and district names/IDs,
 `area`, `net_area`, `bedroom`) and drops `tx_id`, `building_id`, and `unit_id`.
+
+### `mart_unit_recent`
+
+Grain: one row per unit with a sale in the last 24 months. Rows: 84,798 in the
+refreshed DB.
+
+| Column | Type | Notes |
+|---|---|---|
+| `unit_id` | text | Internal unit key; not exported to the snapshot |
+| `estate_id` / `estate_name_en` | text | Estate |
+| `district_id` / `district_name_en` | text | District |
+| `net_area` | real | Net area; null/zero on 1,494 rows |
+| `bedroom` | integer | Bedroom count; missing on 12,399 rows |
+| `last_tx_date` / `last_price` / `last_net_ft_price` | date/real | Latest sale of this unit |
+| `sale_count_24m` | integer | Sales of this unit in the 24-month window |
+| `reference_price` | real | Median comparable net-ft price × `net_area` |
+| `reference_net_ft_price` | real | Median comparable net-ft price |
+| `reference_basis` | text | Most specific segment used (see below) |
+| `comp_count` / `comp_from` / `comp_to` | integer/date | Comparable sample and its date window |
+
+Comparables are sales in the last 24 months with a positive net-ft price and net
+area. Bands are `lt400`, `400_699`, `700_999`, `1000plus` net sq ft. The basis
+falls back in this order, requiring at least five comps for the first four:
+`estate_bedroom_band` → `estate_band` → `district_bedroom_band` →
+`district_band` → `subregion_band`. The subregion fallback reports its true
+count even when below five. `reference_price` is an estimate, not an asking
+price or valuation; it is null when there is no usable area or comparable set.
+`unit_id`, `building_id` and `floor` stay out of the serving export.
 
 ### `mart_coverage`
 

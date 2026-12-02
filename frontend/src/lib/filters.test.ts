@@ -130,78 +130,6 @@ describe("activeFilterCount", () => {
 });
 
 describe("matchesFilters", () => {
-  it("applies inclusive price, net-ft, and area ranges", () => {
-    const subject = estate({});
-    expect(
-      matchesFilters(subject, {
-        ...EMPTY_ESTATE_FILTERS,
-        minPrice: "5000000",
-        maxPrice: "5000000",
-        minNetFtPrice: "9999",
-        maxNetArea: "400",
-      }),
-    ).toBe(true);
-    expect(
-      matchesFilters(subject, { ...EMPTY_ESTATE_FILTERS, minPrice: "5000001" }),
-    ).toBe(false);
-    expect(
-      matchesFilters(subject, { ...EMPTY_ESTATE_FILTERS, maxNetArea: "399" }),
-    ).toBe(false);
-  });
-
-  it("excludes rows without values when a numeric filter is active", () => {
-    const subject = estate({ latest_tx_price: null, latest_net_area: null });
-    expect(
-      matchesFilters(subject, { ...EMPTY_ESTATE_FILTERS, minPrice: "1" }),
-    ).toBe(false);
-    expect(
-      matchesFilters(subject, { ...EMPTY_ESTATE_FILTERS, minNetArea: "1" }),
-    ).toBe(false);
-    expect(matchesFilters(subject, EMPTY_ESTATE_FILTERS)).toBe(true);
-  });
-
-  it("rejects zero and negative values when a numeric filter is active", () => {
-    expect(
-      matchesFilters(estate({ latest_net_area: 0 }), {
-        ...EMPTY_ESTATE_FILTERS,
-        maxNetArea: "400",
-      }),
-    ).toBe(false);
-    expect(
-      matchesFilters(estate({ latest_tx_price: -1 }), {
-        ...EMPTY_ESTATE_FILTERS,
-        minPrice: "0",
-      }),
-    ).toBe(false);
-    expect(
-      matchesFilters(estate({ latest_tx_net_ft_price: 0 }), {
-        ...EMPTY_ESTATE_FILTERS,
-        maxNetFtPrice: "999999",
-      }),
-    ).toBe(false);
-  });
-
-  it("matches exact bedrooms and the 4+ bucket", () => {
-    expect(
-      matchesFilters(estate({ latest_bedroom: 3 }), {
-        ...EMPTY_ESTATE_FILTERS,
-        bedrooms: "3",
-      }),
-    ).toBe(true);
-    expect(
-      matchesFilters(estate({ latest_bedroom: 4 }), {
-        ...EMPTY_ESTATE_FILTERS,
-        bedrooms: "4+",
-      }),
-    ).toBe(true);
-    expect(
-      matchesFilters(estate({ latest_bedroom: null }), {
-        ...EMPTY_ESTATE_FILTERS,
-        bedrooms: "2",
-      }),
-    ).toBe(false);
-  });
-
   it("matches MTR lines and school nets from the comma-separated fields", () => {
     const subject = estate({});
     expect(
@@ -249,12 +177,10 @@ describe("filter helpers", () => {
     expect(
       activeFilterCount({
         ...EMPTY_ESTATE_FILTERS,
-        minPrice: "1",
-        maxPrice: "2",
-        bedrooms: "2",
         mtrLine: "Island Line",
+        maxBuildingAge: "5",
       }),
-    ).toBe(3);
+    ).toBe(2);
   });
 
   it("counts the location cascade once", () => {

@@ -93,6 +93,8 @@ def test_build_is_deterministic_and_splits_aliases(tmp_path: Path) -> None:
         "金鐘",
     }
     assert compound["estates"] == 2
+    # No curated sub-area alias for this fixture district.
+    assert compound["neighbourhoodAliases"] == []
 
     subregion = next(s for s in model["subregions"] if s["id"] == "1001")
     assert subregion["estates"] == 2
