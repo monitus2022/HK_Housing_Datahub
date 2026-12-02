@@ -81,6 +81,9 @@ describe("rent is not a sale price", () => {
       "每月租金每呎約 2萬以下 沙田",
       "租金約每呎2萬以下 沙田",
       "出租大概每呎2萬以下 沙田",
+      "租金每尺約2萬以下 沙田",
+      "租金約每平方尺2萬以下 沙田",
+      "租金每尺2萬以下沙田",
     ]) {
       const spec = applied(parseQuery(text));
       expect(spec.filters.minNetFtPrice).toBe("");
@@ -149,6 +152,10 @@ describe("per-ft² price", () => {
       ["每呎約2萬以下 沙田", "20000"],
       ["每呎大約2萬以下 沙田", "20000"],
       ["每呎約 2萬以下 沙田", "20000"],
+      ["每尺一萬五以下 沙田", "15000"],
+      ["每平方尺一萬五以下 沙田", "15000"],
+      ["尺價一萬五以下 沙田", "15000"],
+      ["每尺2萬以下 沙田", "20000"],
     ] as const) {
       const spec = applied(parseQuery(text));
       expect(spec.filters.maxNetFtPrice).toBe(expected);
@@ -192,6 +199,13 @@ describe("per-ft² price", () => {
       expect(english.filters.maxNetFtPrice).toBe(maximum);
       expect(english.filters.maxPrice).toBe("");
     }
+
+    const chineseChiRange = applied(parseQuery("每尺一萬五至二萬 沙田"));
+    expect(chineseChiRange.filters.minNetFtPrice).toBe("15000");
+    expect(chineseChiRange.filters.maxNetFtPrice).toBe("20000");
+
+    const chineseChiFloor = applied(parseQuery("尺價一萬五以上 沙田"));
+    expect(chineseChiFloor.filters.minNetFtPrice).toBe("15000");
 
     const floor = applied(parseQuery("over 10k per sq ft in 沙田"));
     expect(floor.filters.minNetFtPrice).toBe("10000");
@@ -427,6 +441,22 @@ describe("one utterance, one spec", () => {
     expect(spec.filters.minNetArea).toBe("500");
     expect(spec.filters.maxNetArea).toBe("700");
     expect(spec.filters.subregionId).toBe("3013");
+  });
+
+  it("accepts 尺 as 呎", () => {
+    for (const [text, minimum, maximum] of [
+      ["500尺 沙田", "500", "599"],
+      ["500平方尺 沙田", "500", "599"],
+      ["500尺兩房", "500", "599"],
+      ["500至700尺 沙田", "500", "700"],
+      ["500尺以下 沙田", "", "500"],
+      ["500尺以上 沙田", "500", ""],
+    ] as const) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.minNetArea).toBe(minimum);
+      expect(spec.filters.maxNetArea).toBe(maximum);
+      expect(spec.unrecognised).toEqual([]);
+    }
   });
 
   it("marks a vague size word as a default", () => {
