@@ -8,13 +8,16 @@ Current public deployment:
 The frontend is a static Vite build. The snapshot is a separate R2 public host.
 The two are connected by the build-time `VITE_DASHBOARD_BASE_URL` value.
 
-> **Current status:** the schema-8 snapshot is live and backward compatible, and
-> the production frontend on `main` is current as of `bd1898e`. Production
-> serves 9,750 estates, search/filtering, the estate drawer, deep links,
-> sale/rent trends, distributions, segments, RVD benchmarks, the map, recent
-> transactions, the catalogue, and Wikipedia links.
+> **Current status:** the schema-9 snapshot (`20261202unitref24`) is live and
+> backward compatible; it adds `unit_recent` (84,798 flats) without changing the
+> schema-8 files. The Pages production branch is `main` at `ec4e9bf`, so
+> promoting `dev` publishes the Units view and the dark-blue palette. Until that
+> promotion, production serves the `ec4e9bf` build (`assets/index-DetNJ_nz.js`)
+> with 9,750 estates, search/filtering, the estate drawer, deep links, sale/rent
+> trends, distributions, segments, RVD benchmarks, the map, recent transactions,
+> the catalogue, and Wikipedia links.
 >
-> Verified in the live bundle (`assets/index-BheX8Pkt.js`):
+> Verified in the `ec4e9bf` bundle (`assets/index-DetNJ_nz.js`):
 >
 > - the top-estates chart has the **All / 1st hand / 2nd hand** sale-type
 >   selector and defaults to 2nd hand when coverage supports it;
@@ -127,7 +130,7 @@ curl -I -H "Origin: https://hk-housing.monitus.org" \
 
 # Gzip data file (build ID from the current manifest)
 curl -I -H "Accept-Encoding: gzip" \
-  https://hk-housing-datahub.monitus.org/dashboard/20261113T204107Z-77431c/estate_summary.json.gz
+  https://hk-housing-datahub.monitus.org/dashboard/20261202unitref24/unit_recent.json.gz
 ```
 
 Expected: `200`, `cache-control` matching the snapshot contract,

@@ -39,22 +39,25 @@ bootstrap and load the catalogue without extra decoding.
 
 ## Published snapshot
 
-Build `20261113T204107Z-77431c` (`schema_version` 8) is the current published
+Build `20261202unitref24` (`schema_version` 9) is the current published
 snapshot in the `hk-housing-datahub` bucket. It superseded
-`20261113T130704Z-2ac947` as the pointer on 2026-11-14. The data payload is
-unchanged (transactions through 2026-11-08, rentals through 2026-11-10, market
-data through 2026-09-30, 9,750 estates); the rebuild refreshes `catalog.json`
-with the RVD saleable-area class definitions and the final sale-type coverage
-caveat (16,410 `NULL`, 98.54% typed). The 12 uploads (11 build files plus the
-short-cache pointer) total ~5.2 MB:
-`catalog.json` (~37 KB, 7 datasets / 27 tables, including `wiki_title` for 824
-estates), `rvd_benchmarks.json.gz` (~98 KB), `district_price_bands.json.gz`
-(~340 KB), `segment_summary.json` (~14 KB), `transaction_recent.json.gz`
-(~2.1 MB gzipped, 87,393 display rows with 97.6% typed `mkt_type`), and
+`20261113T204107Z-77431c` (schema 8) as the pointer on 2026-12-02. The source
+data is unchanged (transactions through 2026-11-08, rentals through 2026-11-10,
+market data through 2026-09-30, 9,750 estates) and the snapshot adds
+`unit_recent.json.gz` (~3.5 MB gzipped, 84,798 flats with reference prices and
+similar-sale counts). The 13 uploads (12 build files plus the short-cache
+pointer) total ~8.7 MB:
+`catalog.json` (~40 KB, 7 datasets / 28 tables, including `unit_recent` and
+`wiki_title` for 824 estates), `rvd_benchmarks.json.gz` (~98 KB),
+`district_price_bands.json.gz` (~340 KB), `segment_summary.json` (~14 KB),
+`transaction_recent.json.gz` (~2.1 MB gzipped, 87,393 display rows with 97.6%
+typed `mkt_type`), `unit_recent.json.gz` (~3.5 MB gzipped), and
 `estate_monthly.json.gz` (~1.3 MB), alongside the manifest, overview, summary,
-coverage, and district files. The remote `dashboard/manifest.json` and every
-referenced file were read back successfully; the cache, CORS, and gzip
-`Content-Encoding` headers were verified for a browser-style request.
+coverage, and district files. The new file is additive, so older clients keep
+working against the same build. The remote `dashboard/manifest.json` and
+`unit_recent.json.gz` were read back successfully: schema 9, 84,798
+`mart_unit_recent` rows, gzip `Content-Encoding`, immutable caching, and the
+Pages CORS origin were verified for a browser-style request.
 
 The snapshot is public at <https://hk-housing-datahub.monitus.org>. The frontend
 is deployed at <https://hk-housing.monitus.org> and reads the snapshot through
@@ -235,24 +238,25 @@ All include provisional flags and `NULL` suppressed values. The frontend present
 separate benchmark — never as an estate-level match. If the RVD tables are
 absent, the snapshot writes empty arrays and the panel shows an empty state.
 
-Schema 9 adds `unit_recent`, the unit-grain export with reference prices, ahead
-of the Units view switch. Schema 8 adds `mkt_type` to the recent-transactions
-export. It is optional in the frontend, so schema-7 snapshots still work without
-it. Schema 7 added the RVD benchmark export, schema 6 added the monthly district
+Schema 9 adds `unit_recent`, the unit-grain export with reference prices, wired
+for the Units view. Schema 8 adds `mkt_type` to the recent-transactions export;
+it is optional in the frontend, so schema-7 snapshots still work without it.
+Schema 7 added the RVD benchmark export, schema 6 added the monthly district
 price bands and segment summary, and schema 5 added `catalog.json` and
-`wiki_title`. The current published build is schema 8; a schema-7 pointer has no
-sale types, so the
-top-estates chart falls back to all sales. Once trailing-12-month sale-type
-coverage is at least 95%, the chart defaults to 2nd-hand/resale values. A schema-6 pointer has no RVD
-benchmarks, so that panel shows a missing-file message. A schema-5 pointer has
-no bands/segments either. A schema-4
-pointer also serves no catalogue, so the Catalogue view shows a missing-file
-message and its wiki badges stay non-links; older schema-3/2 snapshots without
-`estate_monthly` still work, with a section-level message for missing history.
+`wiki_title`. The current published build is schema 9; a schema-7 pointer has
+no sale types, so the top-estates chart falls back to all sales. Once
+trailing-12-month sale-type coverage is at least 95%, the chart defaults to
+2nd-hand/resale values. A schema-6 pointer has no RVD benchmarks, so that panel
+shows a missing-file message. A schema-5 pointer has no bands/segments either.
+A schema-4 pointer also serves no catalogue, so the Catalogue view shows a
+missing-file message and its wiki badges stay non-links; older schema-3/2
+snapshots without `estate_monthly` still work, with a section-level message for
+missing history.
 
-When deploying the unit-grain UI, publish the schema-9 snapshot first: a frontend
-that asks for `unit_recent` against a schema-8 pointer shows the Units
-missing-file state until the publish lands. The rest of the app is unaffected.
+The schema-9 snapshot is published, so the unit-grain frontend can be promoted.
+Publish order still matters for future rebuilds: a frontend that asks for
+`unit_recent` against a schema-8 pointer shows the Units missing-file state
+until the publish lands. The rest of the app is unaffected.
 
 ## Data catalogue export
 
