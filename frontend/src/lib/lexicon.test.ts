@@ -375,6 +375,21 @@ describe("neighbourhood and station coverage", () => {
     expect(spec.unrecognised).toEqual([]);
   });
 
+  it("uses the resolved label for an English second place", () => {
+    const spec = applied(parseQuery("Sha Tin Tai Po 兩房"));
+    expect(spec.ignored).toContain(
+      "Additional places Tai Po (one place per search)",
+    );
+  });
+
+  it("keeps a line plus station sentence as a line and a place", () => {
+    const spec = applied(parseQuery("near Tsuen Wan Line in Kowloon Station"));
+    expect(spec.filters.mtrLine).toBe("Tsuen Wan Line");
+    expect(spec.filters.districtId).toBe("200504");
+    expect(spec.ignored).toEqual([]);
+    expect(spec.unrecognised).toEqual([]);
+  });
+
   it("consumes a second place and says one place per search", () => {
     const spec = applied(parseQuery("沙田 大埔 兩房"));
     expect(spec.filters.subregionId).toBe("3017");

@@ -1005,8 +1005,8 @@ function takePlace(
 
 /** Disclosures echo a typed span; title-case ASCII so "tai po" reads "Tai Po". */
 function displaySpan(span: string): string {
-  return span.replace(/\b[a-z][a-z0-9]*\b/g, (word) => {
-    return word[0].toUpperCase() + word.slice(1);
+  return span.replace(/(^| )([a-z])/g, (_, lead: string, letter: string) => {
+    return `${lead}${letter.toUpperCase()}`;
   });
 }
 
