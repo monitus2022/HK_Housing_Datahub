@@ -22,7 +22,7 @@ flowchart TD
 
     subgraph Process
         EP[EstatesProcessor]
-        BP[BuildingsCrawler/Processor]
+        BP[BuildingsProcessor]
         WP[WikiProcessor]
         RP[RVD parser]
         RG[RAG embedding pipeline]
@@ -58,9 +58,9 @@ commented in or out rather than driven by CLI flags:
 3. `RAGOrchestrator().run_text_embedding_pipeline()`
 4. `CloudUploadOrchestrator().upload_files_from_data_folder()`
 
-At the Phase 0 baseline, only the RAG block is enabled and the cloud upload is
-disabled. The agency and wiki blocks are also commented out. See the runbook for
-the current state and the RAG rerun behavior.
+The current entrypoint runs the read-only quality checks in report-only mode,
+then the RAG block. The agency and wiki pipelines and the legacy raw upload stay
+commented out. See the runbook for the current state and the RAG rerun behavior.
 
 ## Module responsibilities
 
@@ -118,7 +118,7 @@ Notes:
 | `src/orchestrators/rag.py` | Loads wiki partitions and runs the embedding pipeline. |
 | `src/orchestrators/cloud_upload.py` | Legacy raw-data uploader for an S3-compatible bucket (R2 or AWS S3). |
 | `src/quality/` | Read-only critical/warning checks and JSON/Markdown reports. |
-| `src/analytics/` | Ordered SQL files and a builder for the five `mart_*` tables and dashboard indexes. |
+| `src/analytics/` | Ordered SQL files and a builder for the eight `mart_*` tables and dashboard indexes. |
 | `src/serving/` | Versioned snapshot builder, manifest verifier, and S3/R2 publisher. |
 
 ## Data flow in detail
@@ -170,7 +170,7 @@ Notes:
 2. The builder reads the raw SQLite tables and the wiki JSON estate names.
 3. It creates a connection-local `wiki_estates` temp table for `has_wiki`
    and the Wikipedia page title.
-4. It runs ordered SQL files: raw indexes, five mart definitions, then mart
+4. It runs ordered SQL files: raw indexes, eight mart definitions, then mart
    lookup indexes.
 5. It drops/recreates the marts on every run; existing rows and values are
    preserved, while indexes, missing raw tables, and nullable additive columns
@@ -184,9 +184,10 @@ the serving snapshot.
 
 1. `scripts/publish_dashboard.py --dry-run` builds a snapshot from the marts
    under `data/serving/{build_id}/`.
-2. The snapshot contains a `manifest.json`, `overview.json`, and gzipped
-   `estate_summary`, `district_monthly`, `transaction_recent`, `estate_monthly`,
-   and `coverage` JSON files.
+2. The snapshot contains `manifest.json`, `overview.json`, `catalog.json`,
+   `segment_summary.json`, and gzipped `estate_summary`, `district_monthly`,
+   `transaction_recent`, `unit_recent`, `estate_monthly`,
+   `district_price_bands`, `rvd_benchmarks`, and `coverage` files.
 3. `scripts/verify_serving.py` checks every manifest reference.
 4. Without `--dry-run`, versioned files upload first, then the versioned
    manifest, then the short-cache `dashboard/manifest.json` pointer.
@@ -206,7 +207,9 @@ district, a top-10 estates bar chart by trailing-12-month value with All/1st/2nd
 type filtering (2nd hand default once coverage is sufficient), a district
 league table, and a full-width price-versus-yield scatter. Estate
 history, district trends, and recent transactions load their data files on
-demand, and the map plots estate
+demand; Units loads `unit_recent` and searches flats sold in the last 24 months,
+showing a comparable-based reference price, its sample count and basis, and the
+last sale separately. The map plots estate
 coordinates over OpenStreetMap tiles. The map groups nearby estates into
 screen-space clusters at lower zooms, splits them as you zoom in, can open the
 matching estate list for a district, and accepts a focused estate from the
@@ -267,16 +270,19 @@ credentials.
   the `pipeline_runs` table without renaming existing tables.
 - Phase 3 added `src/quality/` checks and JSON/Markdown reports.
 - Phase 4 added fixture-based tests, broader coverage, and CI.
-- Phase 5 added `src/analytics/`, the five marts, and dashboard indexes.
+- Phase 5 added `src/analytics/` and the initial five marts (eight now,
+  including price bands, segments, and the unit-grain summary), plus dashboard
+  indexes.
 - Phase 6 added `src/serving/`, the versioned snapshot/publish path, and gated
   the legacy raw uploader.
 - Phase 7 (optional sample database) is deferred.
 - Phase 8 added the handoff documentation; see [`decisions.md`](decisions.md)
   and [`roadmap.md`](roadmap.md).
-- The frontend in `frontend/` opens on a visual market overview, then estate
-  search, trend views with comparisons and RVD benchmarks, the estate map,
-  recent transactions, and the data catalogue. The estate drawer also shows an
-  RVD regional benchmark for the estate's saleable-area class. Further work is tracked in [`roadmap.md`](roadmap.md).
+- The frontend in `frontend/` opens on a visual market overview, then the estate
+  directory, the Units search, trend views with comparisons and RVD benchmarks,
+  the estate map, recent transactions, and the data catalogue. The estate drawer
+  also shows an RVD regional benchmark for the estate's saleable-area class.
+  Further work is tracked in [`roadmap.md`](roadmap.md).
 - The ML workplan is deferred. Official RVD benchmark tables are ingested by
 `scripts/fetch_rvd.py` and charted separately in Trends.
 

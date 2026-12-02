@@ -38,16 +38,24 @@ baseline. This file tracks work beyond it.
   district league, yield scatter, and level/index/change trend
   views with district comparison. Map clustering adds zoom-aware groups and
   map/list linking. Phase 2 adds medians, percentiles, segment marts, and
-  distribution charts, price-band charts, and segment comparisons. Remaining:
-  broader accessibility/performance testing.
+  distribution charts, price-band charts, and segment comparisons. The
+  estate/unit split adds a building-only directory and a Units view over 84,798
+  flats sold in the last 24 months, with a comparable-based reference price,
+  similar-sales count and basis, and the last sale shown separately. Remaining:
+  broader accessibility/performance testing, including map cluster-label
+  contrast on the lightest price bucket.
 - **R2 public access and CORS** — configured: the snapshot is public at
   <https://hk-housing-datahub.monitus.org> and allows the
   `https://hk-housing.monitus.org` origin. See [`deployment.md`](deployment.md).
 - **Parquet exports** — optional for external analytics only. The dashboard now
-  gets `mart_estate_monthly` as compact JSON (~1.3 MB gzipped) and
-  `mart_transaction_recent` as trimmed JSON (~2.1 MB gzipped).
+  gets `mart_estate_monthly` as compact JSON (~1.3 MB gzipped),
+  `mart_transaction_recent` as trimmed JSON (~2.1 MB gzipped), and
+  `mart_unit_recent` as reference-price JSON (~3.5 MB gzipped).
 - **Live API (optional)** — only if interactive querying is required. The
   static snapshot is the default.
+- **Natural-language search** — the browser-side lexicon (estate directory and
+  Units, place aliases, per-ft² price, `尺`) is shipped. Candidate spans,
+  teacher labels, and student training remain in #145.
 
 ## RAG / retrieval
 

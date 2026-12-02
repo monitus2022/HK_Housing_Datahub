@@ -5,7 +5,7 @@ Short ADR-style notes for the trade-offs made during the tidy-up.
 ## ADR-001: SQLite for the local/portfolio platform
 
 **Context:** The batch pipeline is single-writer, the reference database is
-about 320 MB, and the target is a portfolio project with a static dashboard.
+about 518 MB, and the target is a portfolio project with a static dashboard.
 
 **Decision:** Keep SQLite for raw data, marts, and run metadata. Quality checks
 read SQLite but write JSON/Markdown audit reports under `data/quality/`.
@@ -40,8 +40,8 @@ date-window logic.
 Document each mart's grain.
 
 **Consequences:** Fast, stable reads and a clear export contract. Marts are
-stale until the builder runs; `mart_estate_monthly` is large (~592k rows in the reference DB) and
-should move to Parquet if the full series is exported.
+stale until the builder runs; `mart_estate_monthly` is large (~245k rows in the
+refreshed DB) and should move to Parquet if the full series is exported.
 
 ## ADR-004: Static versioned snapshot on R2 instead of a live API
 
@@ -63,23 +63,23 @@ CORS must be configured on the bucket.
 target. The frontend reads the manifest and the files it names.
 
 **Decision:** Gzip `estate_summary`, `district_monthly`, `transaction_recent`,
-`estate_monthly`, `district_price_bands`, `rvd_benchmarks`, and `coverage`
-JSON; serve them with
+`unit_recent`, `estate_monthly`, `district_price_bands`, `rvd_benchmarks`, and
+`coverage` JSON; serve them with
 `Content-Encoding: gzip`. Keep `manifest.json`, `overview.json`, `catalog.json`,
 and `segment_summary.json` plain. `transaction_recent` exports display columns
 only, and `mart_estate_monthly` uses a compact month-indexed payload (~5.1 MB
 uncompressed). Parquet remains optional for external analytics.
 
-**Consequences:** The snapshot is ~5.2 MB and browsers decompress transparently.
-The frontend must use `manifest.files` rather than hardcoded names. Parquet can
-be added later without changing the manifest shape. The district-monthly file loads with the Overview;
-the estate-history, catalogue, and transaction files load on demand, with
-`transaction_recent` requested when the Overview top-estates panel approaches
-the viewport.
+**Consequences:** The schema-9 snapshot is ~8.7 MB and browsers decompress
+transparently. The frontend must use `manifest.files` rather than hardcoded
+names. Parquet can be added later without changing the manifest shape. The
+district-monthly file loads with the Overview; estate history, the unit search,
+the catalogue, and transactions load on demand, with `transaction_recent`
+requested when the Overview top-estates panel approaches the viewport.
 
 ## ADR-006: Gate the legacy raw uploader
 
-**Context:** The old uploader walked all of `data/`, including the ~320 MB SQLite
+**Context:** The old uploader walked all of `data/`, including the ~518 MB SQLite
 database and the Chroma store, and could accidentally publish raw data.
 
 **Decision:** `CloudUploadOrchestrator.upload_files_from_data_folder()` raises
