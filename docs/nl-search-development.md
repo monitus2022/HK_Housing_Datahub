@@ -13,7 +13,8 @@ text-to-SQL and no backend:
 
 - runs entirely in the browser, so no per-request inference and no hosting cost;
 - the sentence parser is deterministic and is bundled only when
-  `VITE_FEATURE_NL_SEARCH=true`; the default build tree-shakes it out (the
+  `VITE_FEATURE_NL_SEARCH=true`; production builds set it in
+  `frontend/.env.production`, and a flag-off build tree-shakes it out (the
   gazetteer index remains, about 1.4 kB gzipped);
 - the user must get exactly what they asked for in the output dataset, or be
   told what could not be represented — never a quiet approximation.
