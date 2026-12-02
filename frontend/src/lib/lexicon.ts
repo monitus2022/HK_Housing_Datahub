@@ -460,22 +460,22 @@ function rateValue(raw: string): number | null {
   if (!match) return null;
   const base = parseCjkAmount(match[1]);
   if (base === null || base <= 0) return null;
-  const unit = match[2] ?? "";
-  const factor =
-    unit === "萬" || unit === "万"
-      ? 10_000
-      : unit === "億" || unit === "亿"
-        ? 100_000_000
-        : unit
-          ? scale(unit)
-          : 1;
-  return Math.round(base * factor);
+  return Math.round(base * unitFactor(match[2] ?? ""));
 }
 
+function unitFactor(unit: string): number {
+  if (unit === "萬" || unit === "万") return 10_000;
+  if (unit === "億" || unit === "亿") return 100_000_000;
+  return unit ? scale(unit) : 1;
+}
+
+// A filler between the rate marker and its amount: 每呎約2萬, 每呎大概2萬.
+const PER_FT_ABOUT = "(?:(?:約|大約|大概|around|about) ?)?";
 const PER_FT_CJK = "(?:每(?:平方|方)?呎價?|呎價)";
 const PER_FT_EN = "(?:per (?:sq ?ft|sqft|square (?:foot|feet|ft)|ft)|psf)";
 const PER_FT_AMOUNT =
   "((?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬万]+) ?(?:萬|万|億|亿|k|m|million|mil)?)";
+const PER_FT_SCALED = "((?:\\d+(?:dot\\d+)?) ?(?:萬|万|億|亿|k|m|million|mil))";
 const PER_M2_CJK = "(?:每(?:平方公尺|平方米|平米))";
 const PER_M2_EN = "(?:per (?:sq ?m|sqm|square met(?:er|re)s?|m2))";
 
@@ -511,7 +511,7 @@ function takePerFtPrice(rest: string): PerFtPrice | null {
     consume(
       rest,
       new RegExp(
-        `${PER_M2_CJK} ?${PER_FT_AMOUNT}(?: ?(?:至|到) ?${PER_FT_AMOUNT})?(?:蚊|元|港元)? ?(?:以下|或以下|以內|以内|樓下|楼下|以上|或以上|起)?(?= |$)`,
+        `${PER_M2_CJK} ?${PER_FT_ABOUT}${PER_FT_AMOUNT}(?: ?(?:至|到) ?${PER_FT_AMOUNT})?(?:蚊|元|港元)? ?(?:以下|或以下|以內|以内|樓下|楼下|以上|或以上|起)?(?= |$)`,
       ),
     ) ??
     consume(
@@ -526,7 +526,7 @@ function takePerFtPrice(rest: string): PerFtPrice | null {
   const cjkRange = consume(
     rest,
     new RegExp(
-      `${PER_FT_CJK} ?${PER_FT_AMOUNT} ?(?:至|到) ?${PER_FT_AMOUNT}(?:蚊|元|港元)?(?= |$)`,
+      `${PER_FT_CJK} ?${PER_FT_ABOUT}${PER_FT_AMOUNT} ?(?:至|到) ?${PER_FT_AMOUNT}(?:蚊|元|港元)?(?= |$)`,
     ),
   );
   if (cjkRange) {
@@ -547,7 +547,7 @@ function takePerFtPrice(rest: string): PerFtPrice | null {
   const cjkCeiling = consume(
     rest,
     new RegExp(
-      `${PER_FT_CJK} ?${PER_FT_AMOUNT} ?(?:蚊|元|港元)? ?(?:以下|或以下|以內|以内|樓下|楼下)(?= |$)`,
+      `${PER_FT_CJK} ?${PER_FT_ABOUT}${PER_FT_AMOUNT} ?(?:蚊|元|港元)? ?(?:以下|或以下|以內|以内|樓下|楼下)(?= |$)`,
     ),
   );
   if (cjkCeiling) {
@@ -566,7 +566,7 @@ function takePerFtPrice(rest: string): PerFtPrice | null {
   const cjkFloor = consume(
     rest,
     new RegExp(
-      `${PER_FT_CJK} ?${PER_FT_AMOUNT} ?(?:蚊|元|港元)? ?(?:以上|或以上|起)(?= |$)`,
+      `${PER_FT_CJK} ?${PER_FT_ABOUT}${PER_FT_AMOUNT} ?(?:蚊|元|港元)? ?(?:以上|或以上|起)(?= |$)`,
     ),
   );
   if (cjkFloor) {
@@ -584,7 +584,9 @@ function takePerFtPrice(rest: string): PerFtPrice | null {
 
   const cjkBare = consume(
     rest,
-    new RegExp(`${PER_FT_CJK} ?${PER_FT_AMOUNT}(?:蚊|元|港元)?(?= |$)`),
+    new RegExp(
+      `${PER_FT_CJK} ?${PER_FT_ABOUT}${PER_FT_AMOUNT}(?:蚊|元|港元)?(?= |$)`,
+    ),
   );
   if (cjkBare) {
     const value = rateValue(cjkBare.match[1]);
@@ -604,7 +606,7 @@ function takePerFtPrice(rest: string): PerFtPrice | null {
     consume(
       rest,
       new RegExp(
-        `(?:^| )\\$?${PER_FT_AMOUNT} ?(?:-|to) ?\\$?${PER_FT_AMOUNT} ?${PER_FT_EN}(?= |$)`,
+        `(?:^| )\\$?${PER_FT_SCALED} ?(?:-|to) ?\\$?${PER_FT_SCALED} ?${PER_FT_EN}(?= |$)`,
       ),
     ) ??
     consume(
@@ -615,11 +617,31 @@ function takePerFtPrice(rest: string): PerFtPrice | null {
     ) ??
     consume(
       rest,
+      new RegExp(
+        `(?:^| )\\$?(\\d+(?:dot\\d+)?) ?(?:-|to) ?\\$?(\\d+(?:dot\\d+)?) ?(萬|万|億|亿|k|m|million|mil) ?${PER_FT_EN}(?= |$)`,
+      ),
+    ) ??
+    consume(
+      rest,
+      new RegExp(
+        `(?:^| )\\$?(\\d{3,}) ?(?:-|to) ?\\$?(\\d{3,}) ?${PER_FT_EN}(?= |$)`,
+      ),
+    ) ??
+    consume(
+      rest,
       new RegExp(`(?:^| )\\$?(\\d{3,}) ?\\$?(\\d{3,}) ?${PER_FT_EN}(?= |$)`),
     );
   if (enRange) {
-    const low = rateValue(enRange.match[1]);
-    const high = rateValue(enRange.match[2]);
+    const inherited =
+      enRange.match[3] !== undefined ? unitFactor(enRange.match[3]) : null;
+    const low =
+      inherited === null
+        ? rateValue(enRange.match[1])
+        : Math.round(toNumber(enRange.match[1]) * inherited);
+    const high =
+      inherited === null
+        ? rateValue(enRange.match[2])
+        : Math.round(toNumber(enRange.match[2]) * inherited);
     if (low !== null && high !== null && low <= high) {
       const minimum = String(low);
       const maximum = String(high);

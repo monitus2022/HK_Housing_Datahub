@@ -106,6 +106,9 @@ describe("per-ft² price", () => {
       ["每呎一萬零五以下 沙田", "10005"],
       ["每呎萬五以下 沙田", "15000"],
       ["每呎十五萬以下 沙田", "150000"],
+      ["每呎約2萬以下 沙田", "20000"],
+      ["每呎大約2萬以下 沙田", "20000"],
+      ["每呎約 2萬以下 沙田", "20000"],
     ] as const) {
       const spec = applied(parseQuery(text));
       expect(spec.filters.maxNetFtPrice).toBe(expected);
@@ -129,10 +132,14 @@ describe("per-ft² price", () => {
     for (const text of [
       "10k to 15k per sq ft in 沙田",
       "10k-15k per sq ft in 沙田",
+      "10k 15k per sq ft in 沙田",
+      "10 to 15k psf in 沙田",
+      "10000 to 15000 psf in 沙田",
     ]) {
       const english = applied(parseQuery(text));
       expect(english.filters.minNetFtPrice).toBe("10000");
       expect(english.filters.maxNetFtPrice).toBe("15000");
+      expect(english.filters.maxPrice).toBe("");
     }
 
     const floor = applied(parseQuery("over 10k per sq ft in 沙田"));
@@ -170,6 +177,20 @@ describe("per-ft² price", () => {
         "Per-square-metre price (the filter is HK$/ft²)",
       );
     }
+  });
+
+  it("keeps a separate sale budget when the rate itself is unreadable", () => {
+    const spec = applied(parseQuery("每呎幾錢 600萬以下 沙田"));
+    expect(spec.filters.maxPrice).toBe("6000000");
+    expect(spec.filters.maxNetFtPrice).toBe("");
+    expect(spec.filters.minNetFtPrice).toBe("");
+    expect(spec.ignored).toContain("Per-ft² price (could not read an amount)");
+  });
+
+  it("applies a per-ft² rate and a sale budget typed together", () => {
+    const spec = applied(parseQuery("每呎約2萬以下 600萬以下 沙田"));
+    expect(spec.filters.maxNetFtPrice).toBe("20000");
+    expect(spec.filters.maxPrice).toBe("6000000");
   });
 
   it("discloses a rate with no direction", () => {

@@ -33,7 +33,7 @@ from the remainder, so leftovers are reported rather than re-matched.
 | bedrooms | `2 bed`, `3 room`, `兩房`, `六房` | `bedrooms` (`4+` above 3) |
 | area | `500-700 sq ft`, `under 600 ft`, `500至700呎`, `50至70平方米` | `minNetArea` / `maxNetArea` |
 | vague size | `small`, `middle size`, `大單位` | marked default + band hints (see §3) |
-| per-ft² price | `under 15k per sq ft`, `10k to 15k psf`, `每呎一萬五以下`, `呎價一萬五以上` | `minNetFtPrice` / `maxNetFtPrice` |
+| per-ft² price | `under 15k per sq ft`, `10k to 15k psf`, `每呎一萬五以下`, `每呎約2萬以下`, `呎價一萬五以上` | `minNetFtPrice` / `maxNetFtPrice` |
 | price | `under 6m`, `5m to 8m`, `600萬以下`, `500萬至800萬` | `minPrice` / `maxPrice` |
 | sort | `cheapest`, `most active`, `最平`, `最活躍` | `sort` |
 | unsupported | `sea view`, `quiet`, `parking`, `near MTR`, `海景`, `近地鐵` | `Ignored:` |
