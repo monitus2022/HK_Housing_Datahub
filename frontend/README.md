@@ -34,11 +34,12 @@ Static React frontend for the HK Housing Datahub serving snapshot. It covers:
 - estate map with district filtering, price-bucketed markers, zoom-aware
   clustering, district-to-list linking, and “Show on map” from the estate
   drawer
-- unit search over the last 24 months of sales, with search, district, date,
-  bedroom, sold-price, net-area and net-ft-price filters, sorting, and
-  pagination; prices are **sold** prices, not asking prices, and rows are
-  transactions, not listings. Sale-type filtering is currently limited to the
-  top-estates chart
+- unit search over flats with a sale in the last 24 months, with search,
+  district, last-sale date, bedroom, reference-price, net-area and reference
+  net-ft-price filters, sorting, and pagination. The reference price is a
+  comparable-based estimate for the flat type and area, not an asking price or
+  valuation; each row shows the last sale separately. Rows are flats, not
+  listings. Sale-type filtering is currently limited to the top-estates chart
 - catalogue view with dataset cards, provenance, freshness, quality, caveats,
   and expandable table/column detail
 
@@ -84,6 +85,7 @@ for the life of the page:
 ```text
 {VITE_DASHBOARD_BASE_URL}/dashboard/{build_id}/{manifest.files.district_monthly}
 {VITE_DASHBOARD_BASE_URL}/dashboard/{build_id}/{manifest.files.transaction_recent}
+{VITE_DASHBOARD_BASE_URL}/dashboard/{build_id}/{manifest.files.unit_recent}
 {VITE_DASHBOARD_BASE_URL}/dashboard/{build_id}/{manifest.files.estate_monthly}
 {VITE_DASHBOARD_BASE_URL}/dashboard/{build_id}/{manifest.files.district_bands}
 {VITE_DASHBOARD_BASE_URL}/dashboard/{build_id}/{manifest.files.segment_summary}
@@ -95,15 +97,16 @@ It never hardcodes a build ID or file name. The published snapshot is described
 in [`../docs/serving.md`](../docs/serving.md). Large data files are gzipped; the
 loader lets the browser decode R2's `Content-Encoding: gzip`, and falls back to
 manual `DecompressionStream` for local servers that return raw `.gz` bytes. If a
-snapshot predates the trends, transactions, estate-history, or catalogue file,
-only that section shows an error; the overview and estate directory keep working.
+snapshot predates the trends, transactions, unit-grain, estate-history, or
+catalogue file, only that section shows an error; the overview and estate
+directory keep working.
 
 Search state is linkable too. Estates owns `sort`, `region`, `subregion`,
 `district`, `mtr`, `school` and `maxAge`; Units shares `q` and the place params
-and owns `from`, `to`, `bedrooms`, the sold-price/area/net-ft ranges, and
-`usort`/`udir`. `view=` records the open tab, and a link that still carries unit
-filters without a `view` opens Units with a notice instead of applying them to
-estate cards. Links that carry only `district` back-fill their
+and owns `from`, `to`, `bedrooms`, the reference-price/area/net-ft ranges, and
+`usort`/`udir`. The price params mean the **reference** price. `view=` records the open tab, and a link that still carries unit filters
+without a `view` opens Units with a notice instead of applying them to estate
+cards. Links that carry only `district` back-fill their
 region and subregion from the checked-in geography model, so the cascade opens
 at the right level. Estate views use `?estate=<estate_id>`; opening such a URL
 loads the snapshot and opens that estate, and selecting or closing an estate
@@ -204,11 +207,17 @@ Limits worth knowing:
 - Estate filters cover buildings only. A bedroom, size or price filter belongs
   to Units, where each row is an actual sale; applying those slots to estate
   cards would silently mean "the estate's latest transaction".
-- Units rows are sales in the last 24 months, not listings. About 15% of recent
-  sale rows have no bedroom value, so a bedroom filter excludes those rows
-  rather than guessing, and the view says so.
+- Units rows are flats with a sale in the last 24 months, not listings. A flat
+  with several sales appears once; `sale_count_24m` counts them and `last_price`
+  is the latest. About 15% have no bedroom value and about 2% have no usable
+  area, so a bedroom or price filter excludes those rows rather than guessing,
+  and the view says so. `reference_price` is a comparable estimate; `last_price`
+  is the sale. Neither is an asking price. The Reference price and Similar sales
+  headers have `?` helpers with the formula and sample rule, available on hover
+  and keyboard focus.
 
-One parser serves both views. On Units its slots filter sale rows; on Estates a
+One parser serves both views. On Units its slots filter flat rows, with price
+slots applied to the reference price; on Estates a
 sentence that sets bedrooms, a budget, an area or a net-ft rate switches to
 Units with the same spec and an **Applied to Units** note. That is deliberate:
 estate cards cannot answer those slots without falling back to the latest-sale
@@ -216,7 +225,7 @@ proxy this split removed. `most active` is an estate metric, so Units discloses
 that it sorted by sale date instead, and every other `Ignored:`/`Unrecognised:`
 line is unchanged.
 
-![The Units view: sold prices, bedroom and size filters, and one sentence applied to sale rows](../docs/assets/search-split-units.jpg)
+![The Units view: reference prices with similar-sales counts, the last sale, and bedroom and size filters](../docs/assets/search-split-units.jpg)
 
 ![Estates keeps building attributes only, and says where the flat filters live](../docs/assets/search-split-estates.jpg)
 
@@ -233,8 +242,8 @@ parser. A Cloudflare Pages environment variable with the same name overrides
 it; set `VITE_FEATURE_NL_SEARCH=false` to roll back without a code change. With
 the flag off the form and the parser are tree-shaken out of the bundle, but
 `gazetteer.json` is still imported for its module-level index. With the flag on
-the feature adds about 32.45 kB raw / 10.22 kB gzipped over the flag-off
-build (429.58 kB / 126.53 kB off, 462.03 kB / 136.75 kB on, measured at head).
+the feature adds about 32.50 kB raw / 10.22 kB gzipped over the flag-off
+build (432.53 kB / 127.28 kB off, 465.03 kB / 137.50 kB on, measured at head).
 The flag is a build-time rollout switch, not a code-splitting boundary.
 
 An estate name in the sentence is applied as the `q` text query, which is a
@@ -337,7 +346,7 @@ npm run build
 - Rent history comes from HKP rental transactions and covers roughly the last
   three years; longer windows show the months that exist.
 - Estate history loads when an estate is opened, and the unit view loads its
-  sales file on demand; both degrade to a section-level message if the snapshot
+  unit-grain file on demand; both degrade to a section-level message if the snapshot
   lacks them. The unit view is a 24-month sale window, not a listing feed.
 - The snapshot is a batch-refreshed dataset, not a live feed.
 - Data is scraped from third-party sources; see the root README for the

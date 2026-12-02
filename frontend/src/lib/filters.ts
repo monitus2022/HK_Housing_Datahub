@@ -6,7 +6,7 @@ import type { EstateSummary } from "../types";
  * Price, net area and bedrooms are unit attributes. They used to live here as
  * proxies over the estate's latest transaction, which made a bedroom filter
  * hide most estates and made a price range mean "the most recent sale", not
- * "a flat you could buy". Unit-level filters live in `transactions.ts`.
+ * "a flat you could buy". Unit-level filters live in `units.ts`.
  */
 export interface EstateFilters {
   regionId: string;

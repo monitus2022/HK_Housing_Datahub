@@ -2,7 +2,7 @@ import type { SortKey } from "./estates";
 import { EMPTY_ESTATE_FILTERS, type EstateFilters } from "./filters";
 import { subregionById, scopeForDistrict } from "./geo";
 
-/** Estate-search state. Unit filters live in `transactions.ts`. */
+/** Estate-search state. Unit filters live in `units.ts`. */
 export interface SearchState {
   query: string;
   sort: SortKey;

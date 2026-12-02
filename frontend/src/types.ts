@@ -101,6 +101,26 @@ export interface RecentTransaction {
   bedroom: number | null;
 }
 
+/** One row per unit sold in the last 24 months (mart_unit_recent). */
+export interface UnitSummary {
+  estate_id: string;
+  estate_name_en: string;
+  district_id: string;
+  district_name_en: string;
+  net_area: number | null;
+  bedroom: number | null;
+  last_tx_date: string;
+  last_price: number | null;
+  last_net_ft_price: number | null;
+  sale_count_24m: number;
+  reference_price: number | null;
+  reference_net_ft_price: number | null;
+  reference_basis: string | null;
+  comp_count: number | null;
+  comp_from: string | null;
+  comp_to: string | null;
+}
+
 export interface DashboardData {
   manifest: Manifest;
   estates: EstateSummary[];
