@@ -347,13 +347,26 @@ describe("neighbourhood and station coverage", () => {
   });
 
   it("discloses near-station proximity instead of guessing a line", () => {
-    const spec = applied(parseQuery("大角咀近奧運站 兩房"));
-    expect(spec.filters.districtId).toBe("200506");
-    expect(spec.filters.bedrooms).toBe("2");
-    expect(spec.ignored.some((line) => line.startsWith("Near 奧運站"))).toBe(
-      true,
-    );
-    expect(spec.unrecognised).toEqual([]);
+    for (const text of ["大角咀近奧運站 兩房", "大角咀 近 奧運站 兩房"]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.districtId).toBe("200506");
+      expect(spec.filters.bedrooms).toBe("2");
+      expect(spec.ignored.some((line) => line.startsWith("Near 奧運站"))).toBe(
+        true,
+      );
+      expect(spec.unrecognised).toEqual([]);
+    }
+  });
+
+  it("discloses a station before it can become a place", () => {
+    for (const text of ["near Olympic station", "近香港站"]) {
+      const parse = parseQuery(text);
+      expect(parse.kind).toBe("unresolved");
+      expect(parse.spec?.filters.districtId).toBe("");
+      expect(parse.spec?.ignored.some((line) => line.startsWith("Near "))).toBe(
+        true,
+      );
+    }
   });
 
   it("does not leak 站 from the generic near-MTR phrasing", () => {

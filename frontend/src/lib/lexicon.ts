@@ -1003,6 +1003,40 @@ function takePlace(
   return null;
 }
 
+/** Disclosures echo a typed span; title-case ASCII so "tai po" reads "Tai Po". */
+function displaySpan(span: string): string {
+  return span.replace(/\b[a-z][a-z0-9]*\b/g, (word) => {
+    return word[0].toUpperCase() + word.slice(1);
+  });
+}
+
+/**
+ * A named station is recognisable but the snapshot records MTR line membership,
+ * not station distance. Consume the phrase and disclose it rather than letting
+ * the place step turn "near Olympic station" into "in Olympic".
+ */
+function takeNearStation(rest: string): { rest: string; label: string } | null {
+  const cjk = consume(rest, /(?:^| )(?:近|附近) ?([^\s]{1,12}站)(?= |$)/);
+  const english = cjk
+    ? null
+    : consume(rest, /(?:^| )near ([a-z0-9][a-z0-9 ]{0,24}? station)(?= |$)/);
+  const hit = cjk ?? english;
+  if (!hit) return null;
+  const station = hit.match[1];
+  // "near Tsuen Wan Line in Kowloon Station" is a line + place, not a station
+  // proximity phrase; leave it for the MTR and place steps.
+  if (/\b(?:line|in)\b/.test(station)) return null;
+  const generic = /^(?:mtr station|station|地鐵站|港鐵站|火車站|巴士站)$/i.test(
+    station,
+  );
+  return {
+    rest: hit.rest,
+    label: generic
+      ? "MTR proximity (line-level data only)"
+      : `Near ${displaySpan(station)} (station distance is not in the snapshot; use an MTR line)`,
+  };
+}
+
 function leftoverWords(rest: string): string[] {
   return rest.split(" ").filter((word) => word && !GLUE.has(word));
 }
@@ -1659,6 +1693,12 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
 
   // --- location -------------------------------------------------------------
 
+  const nearStation = takeNearStation(rest);
+  if (nearStation) {
+    spec.ignored.push(nearStation.label);
+    rest = nearStation.rest;
+  }
+
   const placed = takePlace(rest, options.regionId);
   if (placed) {
     location = placed.outcome;
@@ -1678,31 +1718,13 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
   for (let index = 0; index < 4; index += 1) {
     const extra = takePlace(rest, options.regionId);
     if (!extra) break;
-    extraPlaces.push(extra.span);
+    extraPlaces.push(displaySpan(extra.span));
     rest = extra.rest;
   }
   if (extraPlaces.length > 0) {
     spec.ignored.push(
       `Additional places ${extraPlaces.join(", ")} (one place per search)`,
     );
-  }
-
-  // The snapshot records MTR line membership, not distance to a station, so a
-  // named station is recognised and disclosed rather than guessed into a line.
-  const nearStation =
-    consume(rest, /(?:^| )(?:近|附近)([^\s]{1,12}站)(?= |$)/) ??
-    consume(rest, /(?:^| )near ([a-z0-9][a-z0-9 ]{0,24}? station)(?= |$)/);
-  if (nearStation) {
-    const station = nearStation.match[1];
-    // "near mtr station" is the generic line-level concept, not a named station.
-    const generic =
-      /^(?:mtr station|station|地鐵站|港鐵站|火車站|巴士站)$/i.test(station);
-    spec.ignored.push(
-      generic
-        ? "MTR proximity (line-level data only)"
-        : `Near ${station} (station distance is not in the snapshot; use an MTR line)`,
-    );
-    rest = nearStation.rest;
   }
 
   // Building age is matched after the place: "New Territories" is a region, and

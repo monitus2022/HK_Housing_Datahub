@@ -114,9 +114,10 @@ West, `east` asks which region unless the cascade already anchors it, `tuen wan`
 asks rather than choosing between Tsuen Wan and Tuen Mun, and `shenzhen` is
 refused rather than fuzzily matched to a Hong Kong estate. Neighbourhoods inside
 a district resolve through curated aliases (`葵芳` → Kwai Chung, `堅尼地城` →
-Hong Kong West), and a station suffix resolves to its district (`奧運站` →
-Olympic). `近奧運站` is disclosed rather than guessed, because the snapshot
-records MTR line membership, not station distance. One place applies per
+Hong Kong West), and a station suffix resolves to its district or subregion
+(`奧運站` → Olympic, `沙田站` → Sha Tin). `近奧運站` and `near Olympic station`
+are disclosed rather than guessed, because the snapshot records MTR line
+membership, not station distance. One place applies per
 sentence; additional places are consumed and listed as ignored.
 `make gazetteer` regenerates `src/lib/gazetteer.json` from the estate mart plus
 its MTR-line and school-net tables; `make gazetteer-check` fails when the
