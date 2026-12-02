@@ -306,9 +306,10 @@ describe("district coverage", () => {
         if (parse.kind === "ambiguous" && parse.spec) {
           return parse.spec.hints.some(
             (hint) =>
-              hint.districtId === district.id ||
-              hint.subregionId === district.subregionId ||
-              hint.regionId === regionOf.get(district.subregionId),
+              hint.kind === "place" &&
+              (hint.scope.districtId === district.id ||
+                hint.scope.subregionId === district.subregionId ||
+                hint.scope.regionId === regionOf.get(district.subregionId)),
           );
         }
         return false;
