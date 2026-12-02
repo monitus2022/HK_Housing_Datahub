@@ -67,6 +67,13 @@ the SVG: render the SVG at 180×180 on a transparent background with any
 browser/SVG rasteriser, save that as `apple-touch-icon.png`, then downscale it to
 32×32 for `favicon-32.png`. Regenerate both only when the mark changes.
 
+The palette is dark blue: `--accent: #1e40af`, `--hero: #0a1a3a` to `#123064`,
+with blue-tinted surfaces, chips and chart bars. It deliberately avoids a
+green/teal accent so the dashboard is not mistaken for HK Property's palette.
+Map price buckets use a sequential blue scale, and the SVG plus both PNG
+fallbacks use the same blues. Keep new colours inside this scale rather than
+reintroducing a second accent hue.
+
 ## Data contract
 
 The app fetches, in order:
