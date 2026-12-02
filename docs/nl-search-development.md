@@ -412,6 +412,49 @@ Two rules keep this comparison honest, and both are cheap to state and easy to
 break: exemplars in the prompt must come from rows **outside** the audit sample,
 and the tuned and fresh numbers are always reported together.
 
+### Run log: what actually moved the number
+
+The teacher was tuned over nine versions on the 91 rows. The pattern is the
+point: **every gain came from changing what the model is asked to output, never
+from rewording the instruction.** Recording it here because the sequence is the
+evidence for the design, not the final score.
+
+| version | what changed | overall | random | abstain |
+|---|---|---|---|---|
+| v1 | one JSON spec, free-form fields | 62.6% | 61.7% | 64.5% |
+| v2 | gazetteer rendered as `en / zh (level)` lines | 26.4% | — | — |
+| v3 | gazetteer as one flat name list + abbreviations | 56.0% | 55.0% | 58.1% |
+| v5 | **spans** instead of values; model flags `kind` | 65.9% | 61.7% | 74.2% |
+| v6 | **spans only**; `kind` derived by the harness | 83.5% | 81.7% | 87.1% |
+| v8 | + 5 exemplars, none from the audit | 92.3% | 95.0% | 87.1% |
+| v9 | + 3 exemplars for `newest`, `near mtr`, opaque names | 97.8% | 96.7% | 100% |
+| v10 | + bound-role rule in the normaliser (no model change) | 100% | 100% | 100% |
+| **fresh 45** | same prompt and harness, unseen rows | **93.3%** | **90.0%** | **100%** |
+
+Failures the harness fixed, and what each one taught:
+
+- **v2 → 26.4%**: a model asked to copy a place echoes the *whole* gazetteer line
+  (`"Ma Wan / 馬灣"`). Any list handed to a model must contain only the string it
+  should copy.
+- **v5 → 65.9%**: asked whether the sentence was "only a compass direction", it
+  said yes for `Eastern`, `東涌` and `港島西` — the compass word is *inside* the
+  place name. A rule the lexicon already encodes should never be re-asked of the
+  model.
+- **v6 → 83.5%**: deriving `kind` removed a whole error class. `kind` is a
+  consequence of the parse, not a prediction.
+- **v9 residual**: `under 3m` written to `minPrice`. A surface word decides that
+  bound, so the normaliser decides it; the model's job is to find the span.
+- **fresh 45 residual**: all three are term spotting — `800 sq ft` missed,
+  `south island` not recognised, `葵涌東涌線` split into a place and a line. No
+  amount of prompting fixed any of them, which is why the next step is the
+  candidate channel rather than a bigger teacher.
+
+The harness that produced these numbers is a local script (it reads
+`data/label/labels-done.csv`, `data/nl-label-key.json` and
+`data/nl/candidates.jsonl`, all gitignored). It moves into `scripts/` with the
+candidate-channel phase so the figures are reproducible from a checkout plus the
+local data.
+
 ### Two district labels that no speaker produces
 
 `geo.json` is a faithful copy of HKP's hierarchy, so two of its 60 district
