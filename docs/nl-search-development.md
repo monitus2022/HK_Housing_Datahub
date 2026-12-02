@@ -595,9 +595,9 @@ seeing the numbers is too late.
   `psf` and `每呎`/`每平方呎`/`呎價` set the net-ft price filter, matched
   **before** the absolute-price rule so `15k` cannot become a sale ceiling. A
   bare rate (`15k per sq ft`, `每呎一萬五`) is disclosed without a direction,
-  like a bare `600萬`. `每平方米` stays unresolved rather than converting,
-  because the panel field is HK$/ft² and a silent unit change is worse than a
-  miss.
+  like a bare `600萬`. `每平方米` / `per sq m` is disclosed as unsupported
+  rather than converted, because the panel field is HK$/ft² and a silent unit
+  change is worse than a miss.
 - **Rent is disclosed, not applied.** `租金2萬以下` used to set a 20,000 sale
   ceiling, the one false filter the probe found. The filters are sale-only, so a
   rent budget is reported and never applied: `租金`, `月租`, `租價`, `租賃`,

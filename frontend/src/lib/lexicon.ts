@@ -452,31 +452,42 @@ function parseCjkAmount(raw: string): number | null {
   return head * 10_000 + trailing;
 }
 
-/** Read a per-ft² rate, with an optional English k/m scale on any numeral. */
+/** Read a rate amount: 15k, 15000, 2萬, 1.5萬, 一萬五, 萬五. */
 function rateValue(raw: string): number | null {
   const match = raw.match(
-    /^(\d+(?:dot\d+)?|[零〇一二兩两三四五六七八九十百千萬万]+)(k|m|million|mil)?$/,
+    /^(\d+(?:dot\d+)?|[零〇一二兩两三四五六七八九十百千萬万]+) ?(萬|万|億|亿|k|m|million|mil)?$/,
   );
   if (!match) return null;
   const base = parseCjkAmount(match[1]);
   if (base === null || base <= 0) return null;
-  return Math.round(base * (match[2] ? scale(match[2]) : 1));
-}
-
-/** Pair a matched numeral with its optional k/m scale. */
-function cjkRate(match: RegExpMatchArray, at: number): number | null {
-  return rateValue(`${match[at]}${match[at + 1] ?? ""}`);
-}
-
-function enRate(match: RegExpMatchArray, at: number): number {
-  const factor = match[at + 1] ? scale(match[at + 1]) : 1;
-  return Math.round(toNumber(match[at]) * factor);
+  const unit = match[2] ?? "";
+  const factor =
+    unit === "萬" || unit === "万"
+      ? 10_000
+      : unit === "億" || unit === "亿"
+        ? 100_000_000
+        : unit
+          ? scale(unit)
+          : 1;
+  return Math.round(base * factor);
 }
 
 const PER_FT_CJK = "(?:每(?:平方|方)?呎價?|呎價)";
 const PER_FT_EN = "(?:per (?:sq ?ft|sqft|square (?:foot|feet|ft)|ft)|psf)";
 const PER_FT_AMOUNT =
-  "(\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬万]+) ?(k|m|million|mil)?";
+  "((?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬万]+) ?(?:萬|万|億|亿|k|m|million|mil)?)";
+const PER_M2_CJK = "(?:每(?:平方公尺|平方米|平米))";
+const PER_M2_EN = "(?:per (?:sq ?m|sqm|square met(?:er|re)s?|m2))";
+
+type PerFtPrice =
+  | {
+      kind: "price";
+      rest: string;
+      patch: Partial<EstateFilters>;
+      label: string;
+    }
+  | { kind: "unsupported"; rest: string }
+  | { kind: "unreadable"; rest: string };
 
 /**
  * "under 15k per sq ft", "每呎一萬五以下" -> a per-ft² price patch.
@@ -484,9 +495,7 @@ const PER_FT_AMOUNT =
  * This must run before the absolute-price block: otherwise `15k` becomes
  * `maxPrice = 15000`, a sale ceiling that returns nothing.
  */
-function takePerFtPrice(
-  rest: string,
-): { rest: string; patch: Partial<EstateFilters>; label: string } | null {
+function takePerFtPrice(rest: string): PerFtPrice | null {
   const label = (minimum: string, maximum: string) => {
     if (minimum && maximum) {
       return `${moneyLabel(minimum)}–${moneyLabel(maximum)}/ft²`;
@@ -496,6 +505,24 @@ function takePerFtPrice(
       : `≤ ${moneyLabel(maximum)}/ft²`;
   };
 
+  // A per-square-metre rate is a unit the panel cannot express. Consume the
+  // phrase so it can never fall through to the sale-price parser.
+  const metre =
+    consume(
+      rest,
+      new RegExp(
+        `${PER_M2_CJK} ?${PER_FT_AMOUNT}(?: ?(?:至|到) ?${PER_FT_AMOUNT})?(?:蚊|元|港元)? ?(?:以下|或以下|以內|以内|樓下|楼下|以上|或以上|起)?(?= |$)`,
+      ),
+    ) ??
+    consume(
+      rest,
+      new RegExp(
+        `(?:^| )(?:(?:under|below|less than|up to|max|cheaper than|over|above|more than|at least|min|from) )?\\$?${PER_FT_AMOUNT} ?${PER_M2_EN}(?= |$)`,
+      ),
+    ) ??
+    consume(rest, new RegExp(`${PER_M2_EN} ?${PER_FT_AMOUNT}(?= |$)`));
+  if (metre) return { kind: "unsupported", rest: metre.rest };
+
   const cjkRange = consume(
     rest,
     new RegExp(
@@ -503,12 +530,13 @@ function takePerFtPrice(
     ),
   );
   if (cjkRange) {
-    const low = cjkRate(cjkRange.match, 1);
-    const high = cjkRate(cjkRange.match, 3);
+    const low = rateValue(cjkRange.match[1]);
+    const high = rateValue(cjkRange.match[2]);
     if (low !== null && high !== null && low <= high) {
       const minimum = String(low);
       const maximum = String(high);
       return {
+        kind: "price",
         rest: cjkRange.rest,
         patch: { minNetFtPrice: minimum, maxNetFtPrice: maximum },
         label: label(minimum, maximum),
@@ -523,10 +551,11 @@ function takePerFtPrice(
     ),
   );
   if (cjkCeiling) {
-    const value = cjkRate(cjkCeiling.match, 1);
+    const value = rateValue(cjkCeiling.match[1]);
     if (value !== null) {
       const maximum = String(value);
       return {
+        kind: "price",
         rest: cjkCeiling.rest,
         patch: { maxNetFtPrice: maximum },
         label: label("", maximum),
@@ -541,10 +570,11 @@ function takePerFtPrice(
     ),
   );
   if (cjkFloor) {
-    const value = cjkRate(cjkFloor.match, 1);
+    const value = rateValue(cjkFloor.match[1]);
     if (value !== null) {
       const minimum = String(value);
       return {
+        kind: "price",
         rest: cjkFloor.rest,
         patch: { minNetFtPrice: minimum },
         label: label(minimum, ""),
@@ -557,9 +587,10 @@ function takePerFtPrice(
     new RegExp(`${PER_FT_CJK} ?${PER_FT_AMOUNT}(?:蚊|元|港元)?(?= |$)`),
   );
   if (cjkBare) {
-    const value = cjkRate(cjkBare.match, 1);
+    const value = rateValue(cjkBare.match[1]);
     if (value !== null) {
       return {
+        kind: "price",
         rest: cjkBare.rest,
         patch: {},
         label: `${moneyLabel(String(value))}/ft²`,
@@ -567,26 +598,33 @@ function takePerFtPrice(
     }
   }
 
+  // A range needs an explicit separator or a unit/long number on both sides,
+  // or `15k` splits into `1` and `5k`.
   const enRange =
     consume(
       rest,
       new RegExp(
-        `(?:^| )\\$?(\\d+(?:dot\\d+)?) ?(m|k|million|mil) ?(?:-|to) ?\\$?(\\d+(?:dot\\d+)?) ?(m|k|million|mil)? ?${PER_FT_EN}(?= |$)`,
+        `(?:^| )\\$?${PER_FT_AMOUNT} ?(?:-|to) ?\\$?${PER_FT_AMOUNT} ?${PER_FT_EN}(?= |$)`,
       ),
     ) ??
     consume(
       rest,
       new RegExp(
-        `(?:^| )\\$?(\\d+(?:dot\\d+)?) ?(m|k|million|mil) ?\\$?(\\d+(?:dot\\d+)?) ?(m|k|million|mil) ?${PER_FT_EN}(?= |$)`,
+        `(?:^| )\\$?((?:\\d+(?:dot\\d+)?) ?(?:萬|万|億|亿|k|m|million|mil)) ?\\$?((?:\\d+(?:dot\\d+)?) ?(?:萬|万|億|亿|k|m|million|mil)) ?${PER_FT_EN}(?= |$)`,
       ),
+    ) ??
+    consume(
+      rest,
+      new RegExp(`(?:^| )\\$?(\\d{3,}) ?\\$?(\\d{3,}) ?${PER_FT_EN}(?= |$)`),
     );
   if (enRange) {
-    const low = enRate(enRange.match, 1);
-    const high = enRate(enRange.match, 3);
-    if (low <= high) {
+    const low = rateValue(enRange.match[1]);
+    const high = rateValue(enRange.match[2]);
+    if (low !== null && high !== null && low <= high) {
       const minimum = String(low);
       const maximum = String(high);
       return {
+        kind: "price",
         rest: enRange.rest,
         patch: { minNetFtPrice: minimum, maxNetFtPrice: maximum },
         label: label(minimum, maximum),
@@ -597,47 +635,61 @@ function takePerFtPrice(
   const enCeiling = consume(
     rest,
     new RegExp(
-      `(?:^| )(?:under|below|less than|up to|max|cheaper than) ?\\$?(\\d+(?:dot\\d+)?) ?(m|k|million|mil)? ?${PER_FT_EN}(?= |$)`,
+      `(?:^| )(?:under|below|less than|up to|max|cheaper than) ?\\$?${PER_FT_AMOUNT} ?${PER_FT_EN}(?= |$)`,
     ),
   );
   if (enCeiling) {
-    const value = String(enRate(enCeiling.match, 1));
-    return {
-      rest: enCeiling.rest,
-      patch: { maxNetFtPrice: value },
-      label: label("", value),
-    };
+    const value = rateValue(enCeiling.match[1]);
+    if (value !== null) {
+      const maximum = String(value);
+      return {
+        kind: "price",
+        rest: enCeiling.rest,
+        patch: { maxNetFtPrice: maximum },
+        label: label("", maximum),
+      };
+    }
   }
 
   const enFloor = consume(
     rest,
     new RegExp(
-      `(?:^| )(?:over|above|more than|at least|min|from) ?\\$?(\\d+(?:dot\\d+)?) ?(m|k|million|mil)? ?${PER_FT_EN}(?= |$)`,
+      `(?:^| )(?:over|above|more than|at least|min|from) ?\\$?${PER_FT_AMOUNT} ?${PER_FT_EN}(?= |$)`,
     ),
   );
   if (enFloor) {
-    const value = String(enRate(enFloor.match, 1));
-    return {
-      rest: enFloor.rest,
-      patch: { minNetFtPrice: value },
-      label: label(value, ""),
-    };
+    const value = rateValue(enFloor.match[1]);
+    if (value !== null) {
+      const minimum = String(value);
+      return {
+        kind: "price",
+        rest: enFloor.rest,
+        patch: { minNetFtPrice: minimum },
+        label: label(minimum, ""),
+      };
+    }
   }
 
   const enBare = consume(
     rest,
-    new RegExp(
-      `(?:^| )\\$?(\\d+(?:dot\\d+)?) ?(m|k|million|mil)? ?${PER_FT_EN}(?= |$)`,
-    ),
+    new RegExp(`(?:^| )\\$?${PER_FT_AMOUNT} ?${PER_FT_EN}(?= |$)`),
   );
   if (enBare) {
-    const value = String(enRate(enBare.match, 1));
-    return {
-      rest: enBare.rest,
-      patch: {},
-      label: `${moneyLabel(value)}/ft²`,
-    };
+    const value = rateValue(enBare.match[1]);
+    if (value !== null) {
+      return {
+        kind: "price",
+        rest: enBare.rest,
+        patch: {},
+        label: `${moneyLabel(String(value))}/ft²`,
+      };
+    }
   }
+
+  // A marker we cannot read is still not a sale price: consume it and say so,
+  // rather than letting the absolute-price block read the amount.
+  const unreadable = consume(rest, new RegExp(`${PER_FT_CJK}\\S*`));
+  if (unreadable) return { kind: "unreadable", rest: unreadable.rest };
 
   return null;
 }
@@ -1141,6 +1193,7 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
   const input = segmentCjk(
     normalise(
       text
+        .normalize("NFKC")
         .replace(/(\d),(?=\d{3}(?!\d))/g, "$1")
         .replace(/(\d)\.(\d)/g, "$1dot$2"),
     ),
@@ -1289,15 +1342,19 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
   if (!rental) {
     const perFt = takePerFtPrice(rest);
     if (perFt) {
-      Object.assign(patch, perFt.patch);
-      if (perFt.patch.minNetFtPrice || perFt.patch.maxNetFtPrice) {
+      rest = perFt.rest;
+      if (perFt.kind === "unsupported") {
+        spec.ignored.push("Per-square-metre price (the filter is HK$/ft²)");
+      } else if (perFt.kind === "unreadable") {
+        spec.ignored.push("Per-ft² price (could not read an amount)");
+      } else if (perFt.patch.minNetFtPrice || perFt.patch.maxNetFtPrice) {
+        Object.assign(patch, perFt.patch);
         spec.applied.push({ field: "Price/ft²", value: perFt.label });
       } else {
         spec.ignored.push(
           `Per-ft² price ${perFt.label} without under/over (add "under" or "over")`,
         );
       }
-      rest = perFt.rest;
     }
 
     const cjkPrice = takeCjkPrice(rest);

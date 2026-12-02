@@ -95,15 +95,22 @@ describe("per-ft² price", () => {
   });
 
   it("reads the Chinese rate forms", () => {
-    for (const text of [
-      "每呎一萬五以下 沙田",
-      "每平方呎一萬五以下 沙田",
-      "呎價一萬五以下 沙田",
-      "每呎15000以下 沙田",
-    ]) {
+    for (const [text, expected] of [
+      ["每呎一萬五以下 沙田", "15000"],
+      ["每平方呎一萬五以下 沙田", "15000"],
+      ["呎價一萬五以下 沙田", "15000"],
+      ["每呎15000以下 沙田", "15000"],
+      ["每呎2萬以下 沙田", "20000"],
+      ["每呎1.5萬以下 沙田", "15000"],
+      ["每呎一萬五千以下 沙田", "15000"],
+      ["每呎一萬零五以下 沙田", "10005"],
+      ["每呎萬五以下 沙田", "15000"],
+      ["每呎十五萬以下 沙田", "150000"],
+    ] as const) {
       const spec = applied(parseQuery(text));
-      expect(spec.filters.maxNetFtPrice).toBe("15000");
+      expect(spec.filters.maxNetFtPrice).toBe(expected);
       expect(spec.filters.maxPrice).toBe("");
+      expect(spec.filters.minPrice).toBe("");
       expect(spec.filters.subregionId).toBe("3017");
     }
   });
@@ -112,6 +119,12 @@ describe("per-ft² price", () => {
     const range = applied(parseQuery("每呎一萬五至二萬 沙田"));
     expect(range.filters.minNetFtPrice).toBe("15000");
     expect(range.filters.maxNetFtPrice).toBe("20000");
+    expect(range.filters.maxPrice).toBe("");
+
+    const chineseFloor = applied(parseQuery("每呎2萬以上 沙田"));
+    expect(chineseFloor.filters.minNetFtPrice).toBe("20000");
+    expect(chineseFloor.filters.maxNetFtPrice).toBe("");
+    expect(chineseFloor.filters.minPrice).toBe("");
 
     for (const text of [
       "10k to 15k per sq ft in 沙田",
@@ -128,9 +141,35 @@ describe("per-ft² price", () => {
   });
 
   it("reads psf and a dollar amount", () => {
-    const spec = applied(parseQuery("below $15,000 psf in 沙田"));
-    expect(spec.filters.maxNetFtPrice).toBe("15000");
-    expect(spec.filters.maxPrice).toBe("");
+    for (const text of [
+      "below $15,000 psf in 沙田",
+      "below $１５，０００ psf in 沙田",
+      "10000-15000 psf in 沙田",
+    ]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.minNetFtPrice).toBe(
+        text.startsWith("10000") ? "10000" : "",
+      );
+      expect(spec.filters.maxNetFtPrice).toBe("15000");
+      expect(spec.filters.maxPrice).toBe("");
+    }
+  });
+
+  it("discloses a per-square-metre rate instead of reading a sale price", () => {
+    for (const text of [
+      "每平方米15萬以下 沙田",
+      "per sq m 15000 in 沙田",
+      "under 15k per sq m in 沙田",
+    ]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.maxPrice).toBe("");
+      expect(spec.filters.minPrice).toBe("");
+      expect(spec.filters.maxNetFtPrice).toBe("");
+      expect(spec.filters.minNetFtPrice).toBe("");
+      expect(spec.ignored).toContain(
+        "Per-square-metre price (the filter is HK$/ft²)",
+      );
+    }
   });
 
   it("discloses a rate with no direction", () => {
