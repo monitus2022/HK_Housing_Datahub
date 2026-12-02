@@ -7,6 +7,7 @@ import {
   warmEstateIndex,
   type NlParse,
 } from "./lexicon";
+import { DISTRICTS, SUBREGIONS } from "./geo";
 import { searchStateFromParams, searchStateToSearch } from "./searchState";
 
 function applied(parse: NlParse) {
@@ -278,6 +279,42 @@ describe("港島 shorthand", () => {
     expect(applied(parseQuery("港島綫 兩房")).filters.mtrLine).toBe(
       "Island Line",
     );
+  });
+});
+
+describe("district coverage", () => {
+  it("parses at least one label for every district", () => {
+    const regionOf = new Map(
+      SUBREGIONS.map((subregion) => [subregion.id, subregion.regionId]),
+    );
+    const misses = DISTRICTS.filter((district) => {
+      const labels = [
+        district.en,
+        district.zh,
+        ...(district.aliases ?? []),
+      ].filter((label): label is string => Boolean(label));
+      return !labels.some((label) => {
+        const parse = parseQuery(label);
+        const filters = parse.spec?.filters;
+        if (parse.kind === "applied" && filters) {
+          return (
+            filters.districtId === district.id ||
+            filters.subregionId === district.subregionId ||
+            filters.regionId === regionOf.get(district.subregionId)
+          );
+        }
+        if (parse.kind === "ambiguous" && parse.spec) {
+          return parse.spec.hints.some(
+            (hint) =>
+              hint.districtId === district.id ||
+              hint.subregionId === district.subregionId ||
+              hint.regionId === regionOf.get(district.subregionId),
+          );
+        }
+        return false;
+      });
+    }).map((district) => district.id);
+    expect(misses).toEqual([]);
   });
 });
 
