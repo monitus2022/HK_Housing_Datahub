@@ -3,6 +3,7 @@ import {
   hintSpec,
   parseQuery,
   refineDirection,
+  specHasUnitSlots,
   specToState,
   warmEstateIndex,
   type NlParse,
@@ -879,7 +880,7 @@ describe("apply", () => {
     const spec = applied(parseQuery("TKO"));
     const state = specToState(spec);
     expect(state.query).toBe("");
-    expect(state.filters.bedrooms).toBe("");
+    expect(state.filters.mtrLine).toBe("");
     expect(state.filters.subregionId).toBe("2010");
     expect(state.sort).toBe("tx_count_12m");
   });
@@ -943,7 +944,8 @@ describe("estate names", () => {
     const spec = applied(parseQuery("太古城 兩房", { estates: ESTATES }));
     const state = specToState(spec);
     expect(state.query).toBe("太古城");
-    expect(state.filters.bedrooms).toBe("2");
+    // Bedrooms stay on the spec for the Units adapter; estate state is static.
+    expect(spec.filters.bedrooms).toBe("2");
   });
 
   it("says how many estates share a name", () => {
@@ -983,7 +985,6 @@ describe("estate names", () => {
     const state = specToState(spec);
     const restored = searchStateFromParams(searchStateToSearch(state));
     expect(restored.query).toBe("太古城");
-    expect(restored.filters.bedrooms).toBe("2");
   });
 
   it("rebuilds the index when the array identity changes", () => {
@@ -1075,10 +1076,11 @@ describe("new build", () => {
   });
 
   it("carries the age through the URL", () => {
-    const state = specToState(applied(parseQuery("new 2 bed")));
+    const spec = applied(parseQuery("new 2 bed"));
+    expect(spec.filters.bedrooms).toBe("2");
+    const state = specToState(spec);
     const restored = searchStateFromParams(searchStateToSearch(state));
     expect(restored.filters.maxBuildingAge).toBe("5");
-    expect(restored.filters.bedrooms).toBe("2");
   });
 });
 
@@ -1361,6 +1363,88 @@ describe("Chinese belongs to v1, not to the model", () => {
     expect(spec.filters.maxPrice).toBe("8000000");
   });
 
+  it("discloses that a neighbourhood filters its whole district", () => {
+    const kwaiFong = applied(parseQuery("葵芳 300萬以下"));
+    expect(kwaiFong.filters.districtId).toBe("301201");
+    expect(
+      kwaiFong.applied.find((slot) => slot.field === "Location")?.value,
+    ).toBe("葵芳 · within Kwai Chung district (葵涌)");
+
+    const laiKing = applied(parseQuery("荔景 3房 500-600萬"));
+    expect(
+      laiKing.applied.find((slot) => slot.field === "Location")?.value,
+    ).toBe("荔景 · within Kwai Chung district (葵涌)");
+    expect(laiKing.filters.minPrice).toBe("5000000");
+    expect(laiKing.filters.maxPrice).toBe("6000000");
+
+    // The district's own name needs no "within" note.
+    expect(
+      applied(parseQuery("葵涌")).applied.find(
+        (slot) => slot.field === "Location",
+      )?.value,
+    ).toBe("Kwai Chung · 葵涌");
+
+    // Nor does an abbreviation or the North disambiguation.
+    expect(
+      applied(parseQuery("TKO")).applied.find(
+        (slot) => slot.field === "Location",
+      )?.value,
+    ).toBe("Tseung Kwan O · 將軍澳");
+    expect(
+      applied(parseQuery("North District")).applied.find(
+        (slot) => slot.field === "Location",
+      )?.value,
+    ).toBe("North · 新界北");
+  });
+
+  it("reads a hyphen range with the unit written once", () => {
+    for (const text of [
+      "500-600萬",
+      "500–600萬",
+      "500~600萬",
+      "五百-六百萬",
+      "500-600 萬",
+      "500 - 600 萬",
+      "500.5-600.5萬",
+    ]) {
+      const spec = applied(parseQuery(text));
+      const low = text.startsWith("500.5") ? "5005000" : "5000000";
+      const high = text.startsWith("500.5") ? "6005000" : "6000000";
+      expect(spec.filters.minPrice).toBe(low);
+      expect(spec.filters.maxPrice).toBe(high);
+      expect(spec.unrecognised).toEqual([]);
+      expect(spec.ignored).toEqual([]);
+    }
+  });
+
+  it("honours a direction written after a dashed range", () => {
+    const ceiling = applied(parseQuery("500-600萬以下"));
+    expect(ceiling.filters.minPrice).toBe("");
+    expect(ceiling.filters.maxPrice).toBe("6000000");
+    const floor = applied(parseQuery("500至600萬以上"));
+    expect(floor.filters.minPrice).toBe("5000000");
+    expect(floor.filters.maxPrice).toBe("");
+  });
+
+  it("keeps a hyphen price range beside bedrooms and a place", () => {
+    const spec = applied(parseQuery("荔景 3房 500-600萬"));
+    expect(spec.filters.bedrooms).toBe("3");
+    expect(spec.filters.minPrice).toBe("5000000");
+    expect(spec.filters.maxPrice).toBe("6000000");
+    expect(spec.filters.districtId).toBe("301201");
+    expect(spec.unrecognised).toEqual([]);
+    expect(spec.ignored).toEqual([]);
+  });
+
+  it("does not turn a space-separated pair into a range", () => {
+    // "2 500萬" is not "2萬–500萬": without a written separator the numbers
+    // stay unreadable rather than inventing a range.
+    const spec = applied(parseQuery("2 500萬 沙田"));
+    expect(spec.filters.minPrice).toBe("");
+    expect(spec.filters.maxPrice).toBe("");
+    expect(spec.unrecognised).toContain("2");
+  });
+
   it("reads the spoken range and floor variants", () => {
     expect(applied(parseQuery("500萬到800萬")).filters.minPrice).toBe(
       "5000000",
@@ -1566,5 +1650,24 @@ describe("segmentation fixes from the random sample", () => {
     const spec = applied(parseQuery("校網41將軍澳綫"));
     expect(spec.filters.schoolNet).toBe("Kowloon City");
     expect(spec.filters.mtrLine).toBe("Tseung Kwan O Line");
+  });
+});
+
+
+describe("grain routing", () => {
+  it("marks unit slots so the estate view can hand the sentence to Units", () => {
+    expect(specHasUnitSlots(applied(parseQuery("兩房 沙田")))).toBe(true);
+    expect(specHasUnitSlots(applied(parseQuery("600萬以下 沙田")))).toBe(true);
+    expect(specHasUnitSlots(applied(parseQuery("500尺 沙田")))).toBe(true);
+    expect(specHasUnitSlots(applied(parseQuery("每尺一萬五以下 沙田")))).toBe(
+      true,
+    );
+    expect(specHasUnitSlots(applied(parseQuery("island line 沙田")))).toBe(
+      false,
+    );
+    expect(specHasUnitSlots(applied(parseQuery("new 沙田")))).toBe(false);
+    expect(
+      specHasUnitSlots(applied(parseQuery("太古城", { estates: ESTATES }))),
+    ).toBe(false);
   });
 });

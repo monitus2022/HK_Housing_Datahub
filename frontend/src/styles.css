@@ -783,6 +783,10 @@ select:focus {
   color: var(--danger);
 }
 
+.nl-note-target {
+  color: var(--accent);
+}
+
 .nl-hints {
   display: flex;
   flex-wrap: wrap;

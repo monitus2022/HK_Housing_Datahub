@@ -10,9 +10,9 @@ Static React frontend for the HK Housing Datahub serving snapshot. It covers:
   fall back to All),
   a district league table, and a full-width price-versus-yield
   scatter
-- estate search with text, region, subregion, district, price, net-ft price,
-  area, bedroom, MTR, and school-net filters, sorting, and pagination; filter
-  state lives in the URL
+- estate directory with text, region, subregion, district, MTR, school-net,
+  and building-age filters, sorting, and pagination; only static building
+  attributes, because price, size and bedrooms are properties of flats
 - estate detail panel with latest transaction, 12-month stats, market date,
   coverage flags, monthly price and rent history, and recent transactions
 - `W`/Wiki badges link to the estate's Chinese Wikipedia page when the
@@ -34,9 +34,11 @@ Static React frontend for the HK Housing Datahub serving snapshot. It covers:
 - estate map with district filtering, price-bucketed markers, zoom-aware
   clustering, district-to-list linking, and “Show on map” from the estate
   drawer
-- recent-transactions table with search, district/date filters, sorting, and
-  pagination; it still shows all sale types (sale-type filtering is currently
-  limited to the top-estates chart)
+- unit search over the last 24 months of sales, with search, district, date,
+  bedroom, sold-price, net-area and net-ft-price filters, sorting, and
+  pagination; prices are **sold** prices, not asking prices, and rows are
+  transactions, not listings. Sale-type filtering is currently limited to the
+  top-estates chart
 - catalogue view with dataset cards, provenance, freshness, quality, caveats,
   and expandable table/column detail
 
@@ -75,7 +77,7 @@ The app fetches, in order:
 
 The default Overview loads `district_monthly` on mount and requests
 `transaction_recent` when the top-estates panel approaches the viewport. Estate
-history, the transactions table, and the catalogue load their files on demand;
+history, the unit search, and the catalogue load their files on demand;
 district monthly is shared with the Overview. Each file is cached per build ID
 for the life of the page:
 
@@ -94,16 +96,20 @@ in [`../docs/serving.md`](../docs/serving.md). Large data files are gzipped; the
 loader lets the browser decode R2's `Content-Encoding: gzip`, and falls back to
 manual `DecompressionStream` for local servers that return raw `.gz` bytes. If a
 snapshot predates the trends, transactions, estate-history, or catalogue file,
-only that section shows an error; the overview and estate search keep working.
+only that section shows an error; the overview and estate directory keep working.
 
-Search state is linkable too: `q`, `sort`, `region`, `subregion`, `district`,
-price/area ranges, `bedrooms`, `mtr`, `school`, and `maxAge` are serialized in
-the query string and restored on load. Links that carry only `district` back-fill their
+Search state is linkable too. Estates owns `sort`, `region`, `subregion`,
+`district`, `mtr`, `school` and `maxAge`; Units shares `q` and the place params
+and owns `from`, `to`, `bedrooms`, the sold-price/area/net-ft ranges, and
+`usort`/`udir`. `view=` records the open tab, and a link that still carries unit
+filters without a `view` opens Units with a notice instead of applying them to
+estate cards. Links that carry only `district` back-fill their
 region and subregion from the checked-in geography model, so the cascade opens
-at the right level. Estate views use `?estate=<estate_id>`; opening such a URL loads the
-snapshot and opens that estate, and selecting or closing an estate updates the
-query string while keeping the search filters. On a missing file, the history and transactions sections show a
-section-level message while the estate summary still renders.
+at the right level. Estate views use `?estate=<estate_id>`; opening such a URL
+loads the snapshot and opens that estate, and selecting or closing an estate
+updates the query string while keeping the search filters. On a missing file,
+the history, unit and catalogue sections show a section-level message while the
+estate summary still renders.
 
 Place names resolve through `src/lib/gazetteer.ts`, which layers abbreviations,
 neighbourhood aliases, station names, direction words and typo tolerance over
@@ -115,7 +121,9 @@ asks rather than choosing between Tsuen Wan and Tuen Mun, and `shenzhen` is
 refused rather than fuzzily matched to a Hong Kong estate. Neighbourhoods inside
 a district resolve through curated aliases (`葵芳` → Kwai Chung, `堅尼地城` →
 Hong Kong West), and a station suffix resolves to its district or subregion
-(`奧運站` → Olympic, `沙田站` → Sha Tin). `近奧運站` and `near Olympic station`
+(`奧運站` → Olympic, `沙田站` → Sha Tin). Estates carry no sub-district field,
+so a neighbourhood filters the whole district and the interpretation says so:
+`葵芳 · within Kwai Chung district`. `近奧運站` and `near Olympic station`
 are disclosed rather than guessed, because the snapshot records MTR line
 membership, not station distance. One place applies per sentence; additional
 places are consumed and listed as ignored. `make gazetteer` regenerates `src/lib/gazetteer.json` from the estate mart plus
@@ -188,14 +196,29 @@ silently narrow the new one — and the result area always discloses what happen
 - `港島` resolves to Hong Kong Island, alongside the full `香港島`; `港島西` is
   still the district.
 
-Two limits worth knowing:
+Limits worth knowing:
 
 - `school net 41` sets the net **name** ("Kowloon City"), because the filter
   matches names and several nets share one. It therefore covers every Kowloon
   City net, not only 41, and the disclosure says so.
-- Bedroom and area filters use the latest transaction. Most estates have no
-  bedroom value in the snapshot, so a bedroom filter deliberately shows a much
-  smaller result set.
+- Estate filters cover buildings only. A bedroom, size or price filter belongs
+  to Units, where each row is an actual sale; applying those slots to estate
+  cards would silently mean "the estate's latest transaction".
+- Units rows are sales in the last 24 months, not listings. About 15% of recent
+  sale rows have no bedroom value, so a bedroom filter excludes those rows
+  rather than guessing, and the view says so.
+
+One parser serves both views. On Units its slots filter sale rows; on Estates a
+sentence that sets bedrooms, a budget, an area or a net-ft rate switches to
+Units with the same spec and an **Applied to Units** note. That is deliberate:
+estate cards cannot answer those slots without falling back to the latest-sale
+proxy this split removed. `most active` is an estate metric, so Units discloses
+that it sorted by sale date instead, and every other `Ignored:`/`Unrecognised:`
+line is unchanged.
+
+![The Units view: sold prices, bedroom and size filters, and one sentence applied to sale rows](../docs/assets/search-split-units.jpg)
+
+![Estates keeps building attributes only, and says where the flat filters live](../docs/assets/search-split-estates.jpg)
 
 The box is a build-time flag, **on for production builds and off in dev**:
 
@@ -210,9 +233,9 @@ parser. A Cloudflare Pages environment variable with the same name overrides
 it; set `VITE_FEATURE_NL_SEARCH=false` to roll back without a code change. With
 the flag off the form and the parser are tree-shaken out of the bundle, but
 `gazetteer.json` is still imported for its module-level index. With the flag on
-the feature adds about 30.21 kB raw / 9.51 kB gzipped over the flag-off build
-(420.75 kB / 124.16 kB off, 450.96 kB / 133.67 kB on, measured at head). The
-flag is a build-time rollout switch, not a code-splitting boundary.
+the feature adds about 32.45 kB raw / 10.22 kB gzipped over the flag-off
+build (429.58 kB / 126.53 kB off, 462.03 kB / 136.75 kB on, measured at head).
+The flag is a build-time rollout switch, not a code-splitting boundary.
 
 An estate name in the sentence is applied as the `q` text query, which is a
 substring match over estate names, district names and estate ids — so `太古城`
@@ -313,8 +336,9 @@ npm run build
   render on a blank background.
 - Rent history comes from HKP rental transactions and covers roughly the last
   three years; longer windows show the months that exist.
-- Estate history and recent transactions are loaded only when an estate is
-  opened; both degrade to a section-level message if the snapshot lacks them.
+- Estate history loads when an estate is opened, and the unit view loads its
+  sales file on demand; both degrade to a section-level message if the snapshot
+  lacks them. The unit view is a 24-month sale window, not a listing feed.
 - The snapshot is a batch-refreshed dataset, not a live feed.
 - Data is scraped from third-party sources; see the root README for the
   disclaimer.

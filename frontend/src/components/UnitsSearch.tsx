@@ -1,0 +1,750 @@
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import type { EstateSummary, Manifest, RecentTransaction } from "../types";
+import { loadRecentTransactions } from "../lib/dashboard";
+import { listDistricts, paginate } from "../lib/estates";
+import {
+  activeTransactionFilterCount,
+  EMPTY_FILTERS,
+  filterTransactions,
+  SORT_OPTIONS,
+  sortTransactions,
+  specToTransactionFilters,
+  summarizeTransactions,
+  transactionStateFromParams,
+  transactionStateToSearch,
+  type SortDirection,
+  type TransactionFilters,
+  type TransactionSortKey,
+} from "../lib/transactions";
+import {
+  hintSpec,
+  parseQuery,
+  refineDirection,
+  type NlHint,
+  type NlParse,
+  type NlSpec,
+} from "../lib/lexicon";
+import { NlSearchBox } from "./NlSearchBox";
+import { scopeLabel } from "../lib/geo";
+import {
+  formatCompactHkd,
+  formatDate,
+  formatHkd,
+  formatNumber,
+} from "../lib/format";
+import { EmptyNotice, InlineError, InlineLoading } from "./Status";
+
+const PAGE_SIZE = 25;
+const BEDROOM_OPTIONS = ["1", "2", "3", "4+"];
+const NL_ENABLED = import.meta.env.VITE_FEATURE_NL_SEARCH === "true";
+
+/** A sentence routed here from the Estates view. */
+export interface UnitSeed {
+  spec: NlSpec;
+  text: string;
+  parse: NlParse;
+  nonce: number;
+}
+
+interface Props {
+  manifest: Manifest;
+  estates: EstateSummary[];
+  onSelectEstate: (estate: EstateSummary) => void;
+  seed: UnitSeed | null;
+  onSeedConsumed: () => void;
+  /** True when a legacy unit-filter link was routed here. */
+  legacyNotice: boolean;
+  /** Called once the notice has been shown for this load. */
+  onLegacyNoticeConsumed: () => void;
+}
+
+function rangeLabel(
+  minimum: string,
+  maximum: string,
+  formatter: (value: number | null) => string,
+): string {
+  const low = minimum ? formatter(Number(minimum)) : null;
+  const high = maximum ? formatter(Number(maximum)) : null;
+  if (low && high) return `${low} – ${high}`;
+  if (low) return `≥ ${low}`;
+  return `≤ ${high}`;
+}
+
+export function UnitsSearch({
+  manifest,
+  estates,
+  onSelectEstate,
+  seed,
+  onSeedConsumed,
+  legacyNotice,
+  onLegacyNoticeConsumed,
+}: Props) {
+  const initial = useMemo(
+    () => transactionStateFromParams(window.location.search),
+    [],
+  );
+  const [rows, setRows] = useState<RecentTransaction[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [filters, setFilters] = useState<TransactionFilters>(initial.filters);
+  const [sortKey, setSortKey] = useState<TransactionSortKey>(initial.sortKey);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(
+    initial.direction,
+  );
+  const [page, setPage] = useState(1);
+  const [nlText, setNlText] = useState("");
+  const [nlParse, setNlParse] = useState<NlParse | null>(null);
+  const [notice, setNotice] = useState(legacyNotice);
+  const seedNonce = useRef<number | null>(null);
+
+  // The notice belongs to the load that carried the legacy link. Tell App once
+  // it is on screen so returning to Units later does not repeat it.
+  useEffect(() => {
+    if (legacyNotice) onLegacyNoticeConsumed();
+  }, []);
+
+  const deferredQuery = useDeferredValue(filters.query);
+  const filterCount = activeTransactionFilterCount(filters);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    loadRecentTransactions(manifest)
+      .then((data) => {
+        if (!cancelled) setRows(data);
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Could not load recent transactions.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [manifest, reloadToken]);
+
+  const districts = useMemo(() => listDistricts(estates), [estates]);
+  const estateById = useMemo(() => {
+    const lookup = new Map<string, EstateSummary>();
+    for (const estate of estates) lookup.set(estate.estate_id, estate);
+    return lookup;
+  }, [estates]);
+
+  const activeFilters = useMemo<TransactionFilters>(
+    () => ({ ...filters, query: deferredQuery }),
+    [filters, deferredQuery],
+  );
+
+  const filtered = useMemo(
+    () =>
+      rows
+        ? filterTransactions(rows, activeFilters, estateById)
+        : [],
+    [rows, activeFilters, estateById],
+  );
+  const sorted = useMemo(
+    () => sortTransactions(filtered, sortKey, sortDirection),
+    [filtered, sortKey, sortDirection],
+  );
+  const pageData = useMemo(
+    () => paginate(sorted, page, PAGE_SIZE),
+    [sorted, page],
+  );
+  const summary = useMemo(() => summarizeTransactions(filtered), [filtered]);
+
+  const dateBounds = useMemo(() => {
+    if (!rows || rows.length === 0) return { min: "", max: "" };
+    let min = rows[0].tx_date;
+    let max = rows[0].tx_date;
+    for (const row of rows) {
+      if (row.tx_date < min) min = row.tx_date;
+      if (row.tx_date > max) max = row.tx_date;
+    }
+    return { min, max };
+  }, [rows]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filters, sortKey, sortDirection, deferredQuery]);
+
+  useEffect(() => {
+    const next = transactionStateToSearch(
+      { filters, sortKey, direction: sortDirection },
+      window.location.search,
+    );
+    if (next !== window.location.search) {
+      window.history.replaceState(
+        {},
+        "",
+        `${window.location.pathname}${next}`,
+      );
+    }
+  }, [filters, sortKey, sortDirection]);
+
+  useEffect(() => {
+    const handlePop = () => {
+      const next = transactionStateFromParams(window.location.search);
+      setNlParse(null);
+      setFilters(next.filters);
+      setSortKey(next.sortKey);
+      setSortDirection(next.direction);
+    };
+    window.addEventListener("popstate", handlePop);
+    return () => window.removeEventListener("popstate", handlePop);
+  }, []);
+
+  const applySpec = (spec: NlSpec, parse: NlParse) => {
+    const { state, notes } = specToTransactionFilters(spec);
+    // A new sentence supersedes the legacy-link explanation.
+    setNotice(false);
+    setFilters(state.filters);
+    setSortKey(state.sortKey);
+    setSortDirection(state.direction);
+    setNlParse(
+      notes.length && parse.spec
+        ? {
+            ...parse,
+            spec: {
+              ...parse.spec,
+              ignored: [...parse.spec.ignored, ...notes],
+            },
+          }
+        : parse,
+    );
+  };
+
+  useEffect(() => {
+    if (!seed || seedNonce.current === seed.nonce) return;
+    seedNonce.current = seed.nonce;
+    setNlText(seed.text);
+    applySpec(seed.spec, seed.parse);
+    onSeedConsumed();
+  }, [seed]);
+
+  const updateFilters = (patch: Partial<TransactionFilters>) => {
+    setNlParse(null);
+    setNotice(false);
+    setFilters((current) => ({ ...current, ...patch }));
+  };
+
+  const clearAll = () => {
+    setNlParse(null);
+    setNotice(false);
+    setFilters(EMPTY_FILTERS);
+    setSortKey("date");
+    setSortDirection("desc");
+  };
+
+  const submitNl = (raw: string) => {
+    const text = raw.trim();
+    if (!text) return;
+    const parse = parseQuery(text, { regionId: filters.regionId, estates });
+    setNlText(text);
+    setNlParse(parse);
+    if (parse.spec && (parse.kind === "applied" || parse.kind === "ambiguous")) {
+      applySpec(parse.spec, parse);
+    }
+  };
+
+  const applyHint = (hint: NlHint) => {
+    const current = nlParse?.spec;
+    if (!nlParse || !current) return;
+    if (hint.kind === "place" && hint.level === "region" && nlParse.direction) {
+      const refined = refineDirection(nlParse, hint.scope.regionId, {
+        estates,
+      });
+      if (refined.spec) {
+        applySpec(refined.spec, refined);
+        return;
+      }
+    }
+    const next = hintSpec(current, hint);
+    const stillAsking =
+      nlParse.kind === "ambiguous" &&
+      next.hints.some((item) => item.kind === "place");
+    applySpec(next, {
+      ...nlParse,
+      kind: stillAsking ? "ambiguous" : "applied",
+      question: stillAsking ? nlParse.question : null,
+      spec: next,
+    });
+  };
+
+  const chips: { label: string; clear: () => void }[] = [];
+  if (filters.regionId || filters.subregionId || filters.districtId) {
+    chips.push({
+      label: scopeLabel(filters),
+      clear: () =>
+        updateFilters({ regionId: "", subregionId: "", districtId: "" }),
+    });
+  }
+  if (filters.from || filters.to) {
+    const from = filters.from ? formatDate(filters.from) : "any";
+    const to = filters.to ? formatDate(filters.to) : "any";
+    chips.push({
+      label: `Sold ${from} – ${to}`,
+      clear: () => updateFilters({ from: "", to: "" }),
+    });
+  }
+  if (filters.bedrooms) {
+    chips.push({
+      label: `${filters.bedrooms} bed`,
+      clear: () => updateFilters({ bedrooms: "" }),
+    });
+  }
+  if (filters.minPrice || filters.maxPrice) {
+    chips.push({
+      label: `Sold price ${rangeLabel(
+        filters.minPrice,
+        filters.maxPrice,
+        formatCompactHkd,
+      )}`,
+      clear: () => updateFilters({ minPrice: "", maxPrice: "" }),
+    });
+  }
+  if (filters.minNetArea || filters.maxNetArea) {
+    chips.push({
+      label: `Net area ${rangeLabel(
+        filters.minNetArea,
+        filters.maxNetArea,
+        (value) => (value === null ? "" : `${formatNumber(value)} ft²`),
+      )}`,
+      clear: () => updateFilters({ minNetArea: "", maxNetArea: "" }),
+    });
+  }
+  if (filters.minNetFtPrice || filters.maxNetFtPrice) {
+    chips.push({
+      label: `Sold net ft ${rangeLabel(
+        filters.minNetFtPrice,
+        filters.maxNetFtPrice,
+        formatCompactHkd,
+      )}`,
+      clear: () => updateFilters({ minNetFtPrice: "", maxNetFtPrice: "" }),
+    });
+  }
+  if (filters.mtrLine) {
+    chips.push({
+      label: filters.mtrLine,
+      clear: () => updateFilters({ mtrLine: "" }),
+    });
+  }
+  if (filters.schoolNet) {
+    chips.push({
+      label: `School ${filters.schoolNet}`,
+      clear: () => updateFilters({ schoolNet: "" }),
+    });
+  }
+  if (filters.maxBuildingAge) {
+    chips.push({
+      label: `Built ≤ ${filters.maxBuildingAge} yr`,
+      clear: () => updateFilters({ maxBuildingAge: "" }),
+    });
+  }
+
+  return (
+    <section className="panel" aria-label="Unit search">
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">Units</p>
+          <h2>Unit search</h2>
+          <p className="muted">
+            Sold flats in the last 24 months relative to the snapshot's latest
+            sale. These are transactions, not listings: a price is what that
+            flat sold for, not an asking price, and a flat shown here is not
+            implied to be available.
+          </p>
+        </div>
+        <p className="result-count">{formatNumber(sorted.length)} sales</p>
+      </div>
+
+      {notice ? (
+        <p className="nl-note nl-note-target" role="status">
+          This link carried unit filters (price, size or bedrooms), so it opened
+          the Units view. Estate view links use building attributes only.
+        </p>
+      ) : null}
+
+      {NL_ENABLED ? (
+        <NlSearchBox
+          text={nlText}
+          onTextChange={setNlText}
+          onSubmit={() => submitNl(nlText)}
+          parse={nlParse}
+          onHint={applyHint}
+          targetNote="Applied to Units — sold transactions, not listings."
+          placeholder="e.g. 2 bedroom under 6m in Sha Tin"
+        />
+      ) : null}
+
+      {loading ? <InlineLoading label="Loading recent sales…" /> : null}
+
+      {error && !loading ? (
+        <InlineError
+          title="Recent sales are unavailable"
+          message={error}
+          onRetry={() => setReloadToken((value) => value + 1)}
+        />
+      ) : null}
+
+      {rows && !loading && !error && rows.length === 0 ? (
+        <EmptyNotice title="This snapshot has no recent sales">
+          <p>
+            The snapshot does not include any transaction rows, so there is
+            nothing to filter. Rebuild the snapshot from the analytics marts.
+          </p>
+        </EmptyNotice>
+      ) : null}
+
+      {rows && rows.length > 0 && !loading && !error ? (
+        <>
+          <div className="controls">
+            <label className="field field-grow">
+              <span>Search</span>
+              <input
+                type="search"
+                value={filters.query}
+                onChange={(event) => updateFilters({ query: event.target.value })}
+                placeholder="Estate, district, or estate ID"
+                autoComplete="off"
+              />
+            </label>
+            <label className="field">
+              <span>District</span>
+              <select
+                value={filters.districtId}
+                onChange={(event) => {
+                  // A district fully determines its parents, so clear a region
+                  // or subregion that came from an earlier sentence.
+                  updateFilters({
+                    districtId: event.target.value,
+                    regionId: "",
+                    subregionId: "",
+                  });
+                }}
+              >
+                <option value="">All districts</option>
+                {districts.map((district) => (
+                  <option key={district.id} value={district.id}>
+                    {district.nameEn}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>From</span>
+              <input
+                type="date"
+                value={filters.from}
+                min={dateBounds.min}
+                max={dateBounds.max}
+                onChange={(event) => updateFilters({ from: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>To</span>
+              <input
+                type="date"
+                value={filters.to}
+                min={dateBounds.min}
+                max={dateBounds.max}
+                onChange={(event) => updateFilters({ to: event.target.value })}
+              />
+            </label>
+          </div>
+
+          <details className="filter-panel" open={filterCount > 0}>
+            <summary>
+              Filters{filterCount > 0 ? ` (${filterCount})` : ""}
+            </summary>
+            <div className="filter-grid">
+              <label className="field">
+                <span>Bedrooms</span>
+                <select
+                  value={filters.bedrooms}
+                  onChange={(event) =>
+                    updateFilters({ bedrooms: event.target.value })
+                  }
+                >
+                  <option value="">Any</option>
+                  {BEDROOM_OPTIONS.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Min sold price (HKD)</span>
+                <input
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  value={filters.minPrice}
+                  onChange={(event) =>
+                    updateFilters({ minPrice: event.target.value })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Max sold price (HKD)</span>
+                <input
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  value={filters.maxPrice}
+                  onChange={(event) =>
+                    updateFilters({ maxPrice: event.target.value })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Min net area (ft²)</span>
+                <input
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  value={filters.minNetArea}
+                  onChange={(event) =>
+                    updateFilters({ minNetArea: event.target.value })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Max net area (ft²)</span>
+                <input
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  value={filters.maxNetArea}
+                  onChange={(event) =>
+                    updateFilters({ maxNetArea: event.target.value })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Min sold net ft price</span>
+                <input
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  value={filters.minNetFtPrice}
+                  onChange={(event) =>
+                    updateFilters({ minNetFtPrice: event.target.value })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Max sold net ft price</span>
+                <input
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  value={filters.maxNetFtPrice}
+                  onChange={(event) =>
+                    updateFilters({ maxNetFtPrice: event.target.value })
+                  }
+                />
+              </label>
+            </div>
+            <p className="muted filter-hint">
+              About 15% of recent sale rows have no bedroom value; a bedroom
+              filter excludes those rows rather than treating them as a match.
+            </p>
+          </details>
+
+          {chips.length > 0 ? (
+            <div className="filter-chips" aria-label="Active filters">
+              {chips.map((chip, index) => (
+                <button
+                  key={`${chip.label}-${index}`}
+                  type="button"
+                  className="filter-chip"
+                  onClick={chip.clear}
+                >
+                  {chip.label} <span aria-hidden="true">×</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                className="button button-quiet"
+                onClick={clearAll}
+              >
+                Clear all
+              </button>
+            </div>
+          ) : null}
+
+          <div className="stat-row">
+            <div className="stat-tile">
+              <p className="stat-label">Matching</p>
+              <p className="stat-value">{formatNumber(summary.count)}</p>
+              <p className="stat-note">
+                {formatNumber(summary.districts)} districts
+              </p>
+            </div>
+            <div className="stat-tile">
+              <p className="stat-label">Median sold price</p>
+              <p className="stat-value stat-value-small">
+                {formatHkd(summary.medianPrice)}
+              </p>
+              <p className="stat-note">Middle sale price of matching rows</p>
+            </div>
+            <div className="stat-tile">
+              <p className="stat-label">Median sold net ft price</p>
+              <p className="stat-value">
+                {formatHkd(summary.medianNetFtPrice)}
+              </p>
+              <p className="stat-note">Per square foot, matching rows</p>
+            </div>
+            <div className="stat-tile">
+              <p className="stat-label">Sort</p>
+              <div className="sort-inline">
+                <select
+                  aria-label="Sort sales"
+                  value={sortKey}
+                  onChange={(event) =>
+                    setSortKey(event.target.value as TransactionSortKey)
+                  }
+                >
+                  {SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() =>
+                    setSortDirection((current) =>
+                      current === "asc" ? "desc" : "asc",
+                    )
+                  }
+                >
+                  {sortDirection === "asc" ? "Ascending" : "Descending"}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {sorted.length === 0 ? (
+            <EmptyNotice title="No sales match these filters">
+              <button
+                type="button"
+                className="button button-quiet"
+                onClick={clearAll}
+              >
+                Clear filters
+              </button>
+            </EmptyNotice>
+          ) : (
+            <>
+              <div className="table-wrap">
+                <table className="estate-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Sale date</th>
+                      <th scope="col">Estate</th>
+                      <th scope="col">District</th>
+                      <th scope="col" className="numeric">
+                        Sold price
+                      </th>
+                      <th scope="col" className="numeric">
+                        Sold net ft price
+                      </th>
+                      <th scope="col" className="numeric">
+                        Net area
+                      </th>
+                      <th scope="col" className="numeric">
+                        Bedrooms
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pageData.items.map((row, index) => {
+                      const estate = estateById.get(row.estate_id);
+                      return (
+                        <tr
+                          key={`${row.tx_date}-${row.estate_id}-${(pageData.page - 1) * PAGE_SIZE + index}`}
+                          className={estate ? "estate-row" : ""}
+                          tabIndex={estate ? 0 : undefined}
+                          onClick={() => estate && onSelectEstate(estate)}
+                          onKeyDown={(event) => {
+                            if (
+                              estate &&
+                              (event.key === "Enter" || event.key === " ")
+                            ) {
+                              event.preventDefault();
+                              onSelectEstate(estate);
+                            }
+                          }}
+                        >
+                          <td>{formatDate(row.tx_date)}</td>
+                          <td>
+                            <span className="estate-name">
+                              {row.estate_name_en}
+                            </span>
+                          </td>
+                          <td>{row.district_name_en}</td>
+                          <td className="numeric">{formatHkd(row.price)}</td>
+                          <td className="numeric">
+                            {formatHkd(row.net_ft_price)}
+                          </td>
+                          <td className="numeric">
+                            {row.net_area === null
+                              ? "—"
+                              : `${formatNumber(row.net_area)} ft²`}
+                          </td>
+                          <td className="numeric">
+                            {formatNumber(row.bedroom)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="pagination" aria-label="Pagination">
+                <button
+                  type="button"
+                  className="button"
+                  disabled={pageData.page === 1}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                >
+                  Previous
+                </button>
+                <span>
+                  Page {pageData.page} of {pageData.totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={pageData.page === pageData.totalPages}
+                  onClick={() =>
+                    setPage((current) =>
+                      Math.min(pageData.totalPages, current + 1),
+                    )
+                  }
+                >
+                  Next
+                </button>
+              </div>
+            </>
+          )}
+        </>
+      ) : null}
+    </section>
+  );
+}

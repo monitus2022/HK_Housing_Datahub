@@ -100,6 +100,12 @@ CURATED_ALIASES: dict[str, list[str]] = {
 }
 
 
+# Curated names that resolve a district but are not neighbourhoods: "North
+# District" exists only because the label "North" is owned by the direction
+# resolver, so it must not be presented as a sub-area.
+NON_NEIGHBOURHOOD_ALIASES = {"North District"}
+
+
 def split_aliases(*labels: str | None) -> list[str]:
     """Split compound labels such as "Happy Valley / Jardine's Lookout".
 
@@ -181,6 +187,13 @@ def build(db_path: Path) -> dict[str, Any]:
                 "aliases": [
                     *split_aliases(district_en, district_zh),
                     *CURATED_ALIASES.get(district_id, []),
+                ],
+                # Names people type for an area inside this district. The
+                # filter is still the whole district, so NL discloses that.
+                "neighbourhoodAliases": [
+                    alias
+                    for alias in CURATED_ALIASES.get(district_id, [])
+                    if alias not in NON_NEIGHBOURHOOD_ALIASES
                 ],
             },
         )
