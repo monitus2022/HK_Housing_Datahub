@@ -35,6 +35,12 @@ REGION_ZH = {
     "New Territories": "新界",
 }
 
+# The source data has no alias field at region level either. 港島 is how people
+# say Hong Kong Island; 九龍 and 新界 are already the canonical names.
+REGION_ALIASES: dict[str, list[str]] = {
+    "Hong Kong Island": ["港島"],
+}
+
 SUBREGION_ZH = {
     "Central And Western": "中西區",
     "Eastern": "東區",
@@ -69,9 +75,11 @@ GROUP BY 1, 2, 3, 4, 5, 6, 7
 
 
 # The Chinese label sometimes merges areas that are separate in English, so the
-# "/" split cannot recover them. 中上環 covers both 中環 and 上環.
+# "/" split cannot recover them. 中上環 covers both 中環 and 上環. Likewise the
+# mart calls LOHAS Park 康城 while residents and agents say 日出康城.
 CURATED_ALIASES: dict[str, list[str]] = {
     "100104": ["中環", "上環"],
+    "201005": ["日出康城"],
 }
 
 
@@ -80,9 +88,9 @@ def split_aliases(*labels: str | None) -> list[str]:
 
     The mart stores 23 of the 60 district labels this way. Splitting them on
     "/" in both English and Chinese adds 55 alias strings beyond the canonical
-    pair, for 175 in total; CURATED_ALIASES adds two more (中環, 上環) for the one
-    district whose Chinese label merges what the English separates. That is what
-    makes "Happy Valley" match without a hand-written synonym list.
+    pair, for 175 in total; CURATED_ALIASES adds three more (中環, 上環, 日出康城)
+    for the districts whose Chinese label misses a name people actually use.
+    That is what makes "Happy Valley" match without a hand-written synonym list.
     """
     seen: list[str] = []
     for label in labels:
@@ -123,6 +131,7 @@ def build(db_path: Path) -> dict[str, Any]:
                 "id": region_id,
                 "en": region_en,
                 "zh": REGION_ZH.get(region_en),
+                "aliases": REGION_ALIASES.get(region_en, []),
                 "estates": 0,
             },
         )

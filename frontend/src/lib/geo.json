@@ -6,7 +6,7 @@
     "regions": 3,
     "subregions": 20,
     "districts": 60,
-    "district_aliases": 177,
+    "district_aliases": 178,
     "missing_zh": []
   },
   "regions": [
@@ -14,18 +14,23 @@
       "id": "10",
       "en": "Hong Kong Island",
       "zh": "香港島",
+      "aliases": [
+        "港島"
+      ],
       "estates": 3571
     },
     {
       "id": "20",
       "en": "Kowloon",
       "zh": "九龍",
+      "aliases": [],
       "estates": 4729
     },
     {
       "id": "30",
       "en": "New Territories",
       "zh": "新界",
+      "aliases": [],
       "estates": 1450
     }
   ],
@@ -448,7 +453,8 @@
       "estates": 3,
       "aliases": [
         "Lohas Park",
-        "康城"
+        "康城",
+        "日出康城"
       ]
     },
     {

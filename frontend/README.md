@@ -157,6 +157,12 @@ silently narrow the new one — and the result area always discloses what happen
   the interpretation says so: `石硤尾 · district 又一村 / 石硤尾`. That affects 23
   of 60 districts, 5,524 of 9,750 estates (57%).
 
+- A rent budget is **not** a sale price. `租金2萬以下` and `rent under 20k`
+  disclose `Rental (rent data is not filterable)` and apply no price, because the
+  filters are sale-only and a 20,000 ceiling would silently return nothing.
+- `港島` resolves to Hong Kong Island, alongside the full `香港島`; `港島西` is
+  still the district.
+
 Two limits worth knowing:
 
 - `school net 41` sets the net **name** ("Kowloon City"), because the filter
@@ -175,8 +181,8 @@ VITE_FEATURE_NL_SEARCH=true npm run build
 Cloudflare Pages sets the variable per environment. With the flag off the form
 and the parser are tree-shaken out of the bundle, but `gazetteer.json` is still
 imported for its module-level index. With the flag on the feature adds about
-23.42 kB raw / 7.92 kB gzipped over the flag-off build (420.16 kB / 123.86 kB off,
-443.58 kB / 131.78 kB on, measured at head). The flag is a build-time rollout switch, not a
+23.88 kB raw / 8.11 kB gzipped over the flag-off build (420.28 kB / 123.89 kB off,
+444.16 kB / 132.00 kB on, measured at head). The flag is a build-time rollout switch, not a
 code-splitting boundary.
 
 An estate name in the sentence is applied as the `q` text query, which is a

@@ -15,6 +15,71 @@ function applied(parse: NlParse) {
   return parse.spec;
 }
 
+describe("rent is not a sale price", () => {
+  it("discloses a rent budget instead of setting a sale ceiling", () => {
+    const spec = applied(parseQuery("租金2萬以下 沙田"));
+    expect(spec.filters.maxPrice).toBe("");
+    expect(spec.filters.subregionId).toBe("3017");
+    expect(spec.ignored).toContain("Rental (rent data is not filterable)");
+    expect(spec.unrecognised).toEqual([]);
+  });
+
+  it("does the same in English", () => {
+    for (const text of [
+      "rent under 20k in Sha Tin",
+      "lease under 20k in Sha Tin",
+    ]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.maxPrice).toBe("");
+      expect(spec.filters.subregionId).toBe("3017");
+      expect(spec.ignored).toContain("Rental (rent data is not filterable)");
+      expect(spec.unrecognised).toEqual([]);
+    }
+  });
+
+  it("covers the other ways people write rent", () => {
+    for (const text of [
+      "出租2萬以下 沙田",
+      "租2萬以下 沙田",
+      "租價2萬以下 沙田",
+      "租金每月2萬以下 沙田",
+      "每月租金2萬以下 沙田",
+      "每年租金2萬以下 沙田",
+      "我想租金2萬以下 沙田",
+      "房租2萬以下 沙田",
+    ]) {
+      const spec = applied(parseQuery(text));
+      expect(spec.filters.maxPrice).toBe("");
+      expect(spec.filters.subregionId).toBe("3017");
+      expect(spec.ignored).toContain("Rental (rent data is not filterable)");
+    }
+  });
+
+  it("still reads an ordinary sale price", () => {
+    const spec = applied(parseQuery("600萬以下 沙田"));
+    expect(spec.filters.maxPrice).toBe("6000000");
+    expect(spec.ignored).toEqual([]);
+  });
+});
+
+describe("港島 shorthand", () => {
+  it("resolves to Hong Kong Island in a sentence", () => {
+    const spec = applied(parseQuery("港島 兩房"));
+    expect(spec.filters.regionId).toBe("10");
+    expect(spec.filters.bedrooms).toBe("2");
+    expect(spec.unrecognised).toEqual([]);
+  });
+
+  it("does not swallow the district or the line", () => {
+    expect(applied(parseQuery("港島西 兩房")).filters.districtId).toBe(
+      "100102",
+    );
+    expect(applied(parseQuery("港島綫 兩房")).filters.mtrLine).toBe(
+      "Island Line",
+    );
+  });
+});
+
 describe("one utterance, one spec", () => {
   it("reads bedrooms and a place from a natural sentence", () => {
     const spec = applied(parseQuery("2 bedroom flat in TKO"));
@@ -257,13 +322,11 @@ describe("no silent guessing", () => {
     const parse = parseQuery("east");
     expect(parse.kind).toBe("ambiguous");
     expect(parse.question).toBe("East of which region?");
-    expect(parse.spec?.hints.map((hint) =>
-        hint.kind === "place" ? hint.scope.regionId : "",
-      ).sort()).toEqual([
-      "10",
-      "20",
-      "30",
-    ]);
+    expect(
+      parse.spec?.hints
+        .map((hint) => (hint.kind === "place" ? hint.scope.regionId : ""))
+        .sort(),
+    ).toEqual(["10", "20", "30"]);
   });
 
   it("anchors a direction to the visible cascade", () => {
@@ -282,9 +345,9 @@ describe("no silent guessing", () => {
       "subregion",
     ]);
     expect(
-      anchored.spec?.hints.map((hint) =>
-        hint.kind === "place" ? hint.scope.subregionId : "",
-      ).sort(),
+      anchored.spec?.hints
+        .map((hint) => (hint.kind === "place" ? hint.scope.subregionId : ""))
+        .sort(),
     ).toEqual(["2007", "2010", "2011"]);
   });
 
@@ -298,9 +361,9 @@ describe("no silent guessing", () => {
     expect(refined.kind).toBe("ambiguous");
     expect(refined.spec?.filters.bedrooms).toBe("2");
     expect(
-      refined.spec?.hints.map((hint) =>
-        hint.kind === "place" ? hint.scope.subregionId : "",
-      ).sort(),
+      refined.spec?.hints
+        .map((hint) => (hint.kind === "place" ? hint.scope.subregionId : ""))
+        .sort(),
     ).toEqual(["2007", "2010", "2011"]);
   });
 
@@ -474,8 +537,7 @@ describe("apply", () => {
   it("turns a hint into a shareable URL", () => {
     const parse = parseQuery("KT");
     const districtHint = parse.spec?.hints.find(
-      (hint) =>
-        hint.kind === "place" && hint.scope.districtId === "200903",
+      (hint) => hint.kind === "place" && hint.scope.districtId === "200903",
     );
     expect(districtHint).toBeDefined();
     if (!parse.spec || !districtHint) return;
@@ -511,7 +573,9 @@ describe("estate names", () => {
   });
 
   it("matches the English name and removes the whole span", () => {
-    const spec = applied(parseQuery("mei foo sun chuen 3 bed", { estates: ESTATES }));
+    const spec = applied(
+      parseQuery("mei foo sun chuen 3 bed", { estates: ESTATES }),
+    );
     expect(spec.estate?.name).toBe("Mei Foo Sun Chuen");
     expect(spec.filters.bedrooms).toBe("3");
     expect(spec.unrecognised).toEqual([]);
@@ -556,7 +620,9 @@ describe("estate names", () => {
   });
 
   it("wins over a district that shares its name", () => {
-    const lohas = [{ estate_name_en: "Lohas Park", estate_name_zh: "日出康城" }];
+    const lohas = [
+      { estate_name_en: "Lohas Park", estate_name_zh: "日出康城" },
+    ];
     const spec = applied(parseQuery("Lohas Park", { estates: lohas }));
     expect(spec.estate?.name).toBe("Lohas Park");
     expect(spec.filters.districtId).toBe("");
@@ -578,10 +644,13 @@ describe("estate names", () => {
 
     // A new array (as a fresh fetch would provide) is re-indexed, so a name
     // added later is recognised.
-    const after = [...ESTATES, { estate_name_en: "Bel Air", estate_name_zh: "貝沙灣" }];
-    expect(applied(parseQuery("Bel Air", { estates: after })).estate?.name).toBe(
-      "Bel Air",
-    );
+    const after = [
+      ...ESTATES,
+      { estate_name_en: "Bel Air", estate_name_zh: "貝沙灣" },
+    ];
+    expect(
+      applied(parseQuery("Bel Air", { estates: after })).estate?.name,
+    ).toBe("Bel Air");
   });
 
   it("warms the index without changing behaviour", () => {
@@ -625,8 +694,12 @@ describe("new build", () => {
   });
 
   it("does not eat an estate name containing new", () => {
-    const estates = [{ estate_name_en: "New Territories Plaza", estate_name_zh: "新界廣場" }];
-    const spec = applied(parseQuery("New Territories Plaza 3 bed", { estates }));
+    const estates = [
+      { estate_name_en: "New Territories Plaza", estate_name_zh: "新界廣場" },
+    ];
+    const spec = applied(
+      parseQuery("New Territories Plaza 3 bed", { estates }),
+    );
     expect(spec.estate?.name).toBe("New Territories Plaza");
     expect(spec.filters.maxBuildingAge).toBe("");
     expect(spec.filters.bedrooms).toBe("3");
@@ -711,13 +784,15 @@ describe("Chinese is written without spaces", () => {
   });
 
   it("resolves a five-word district label", () => {
-    expect(applied(parseQuery("Tseung Kwan O Town Centre")).filters.districtId).toBe(
-      "201006",
-    );
+    expect(
+      applied(parseQuery("Tseung Kwan O Town Centre")).filters.districtId,
+    ).toBe("201006");
   });
 
   it("finds line names, nets, sort words and age without spaces", () => {
-    expect(applied(parseQuery("港島綫兩房")).filters.mtrLine).toBe("Island Line");
+    expect(applied(parseQuery("港島綫兩房")).filters.mtrLine).toBe(
+      "Island Line",
+    );
     const net = applied(parseQuery("40校網最平"));
     expect(net.filters.schoolNet).toBe("Sham Shui Po");
     expect(net.sort).toBe("latest_price");
@@ -727,7 +802,9 @@ describe("Chinese is written without spaces", () => {
   });
 
   it("still recognises an estate glued to a bedroom count", () => {
-    const estates = [{ estate_name_en: "Taikoo Shing", estate_name_zh: "太古城" }];
+    const estates = [
+      { estate_name_en: "Taikoo Shing", estate_name_zh: "太古城" },
+    ];
     const spec = applied(parseQuery("太古城兩房", { estates }));
     expect(spec.estate?.name).toBe("太古城");
     expect(spec.filters.bedrooms).toBe("2");
@@ -795,9 +872,13 @@ describe("area units", () => {
   });
 
   it("accepts the metric unit aliases and the Chinese ceiling", () => {
-    expect(applied(parseQuery("600平方米以下")).filters.maxNetArea).toBe("6458");
+    expect(applied(parseQuery("600平方米以下")).filters.maxNetArea).toBe(
+      "6458",
+    );
     expect(applied(parseQuery("50平米以上")).filters.minNetArea).toBe("538");
-    expect(applied(parseQuery("50平方公尺以上")).filters.minNetArea).toBe("538");
+    expect(applied(parseQuery("50平方公尺以上")).filters.minNetArea).toBe(
+      "538",
+    );
     expect(applied(parseQuery("50 m2 以上")).filters.minNetArea).toBe("538");
   });
 
@@ -889,7 +970,6 @@ describe("compound district labels", () => {
     )?.value;
     expect(value).toBe("Sha Tin · 沙田");
   });
-
 });
 
 describe("Chinese belongs to v1, not to the model", () => {
@@ -932,7 +1012,9 @@ describe("Chinese belongs to v1, not to the model", () => {
   });
 
   it("reads the spoken range and floor variants", () => {
-    expect(applied(parseQuery("500萬到800萬")).filters.minPrice).toBe("5000000");
+    expect(applied(parseQuery("500萬到800萬")).filters.minPrice).toBe(
+      "5000000",
+    );
     expect(applied(parseQuery("600萬或以下")).filters.maxPrice).toBe("6000000");
     expect(applied(parseQuery("600萬以內")).filters.maxPrice).toBe("6000000");
     expect(applied(parseQuery("六百萬樓下")).filters.maxPrice).toBe("6000000");
@@ -957,7 +1039,9 @@ describe("Chinese belongs to v1, not to the model", () => {
     expect(applied(parseQuery("將軍澳線")).filters.mtrLine).toBe(
       "Tseung Kwan O Line",
     );
-    expect(applied(parseQuery("東鐵線")).filters.mtrLine).toBe("East Rail Line");
+    expect(applied(parseQuery("東鐵線")).filters.mtrLine).toBe(
+      "East Rail Line",
+    );
     expect(applied(parseQuery("港島綫")).filters.mtrLine).toBe("Island Line");
   });
 
@@ -969,8 +1053,12 @@ describe("Chinese belongs to v1, not to the model", () => {
   });
 
   it("reads 校網 with the number on either side", () => {
-    expect(applied(parseQuery("校網 40")).filters.schoolNet).toBe("Sham Shui Po");
-    expect(applied(parseQuery("40校網")).filters.schoolNet).toBe("Sham Shui Po");
+    expect(applied(parseQuery("校網 40")).filters.schoolNet).toBe(
+      "Sham Shui Po",
+    );
+    expect(applied(parseQuery("40校網")).filters.schoolNet).toBe(
+      "Sham Shui Po",
+    );
   });
 
   it("discloses Chinese concepts that have no data", () => {
@@ -1051,8 +1139,12 @@ describe("Chinese belongs to v1, not to the model", () => {
   });
 
   it("parses the number edges the price tests skip", () => {
-    expect(applied(parseQuery("九千九百萬以下")).filters.maxPrice).toBe("99000000");
-    expect(applied(parseQuery("一千零五十萬以下")).filters.maxPrice).toBe("10500000");
+    expect(applied(parseQuery("九千九百萬以下")).filters.maxPrice).toBe(
+      "99000000",
+    );
+    expect(applied(parseQuery("一千零五十萬以下")).filters.maxPrice).toBe(
+      "10500000",
+    );
     expect(applied(parseQuery("兩億以下")).filters.maxPrice).toBe("200000000");
     expect(applied(parseQuery("10萬以下")).filters.maxPrice).toBe("100000");
     expect(applied(parseQuery("0.5萬以上")).filters.minPrice).toBe("5000");

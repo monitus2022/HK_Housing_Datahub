@@ -186,6 +186,7 @@ for (const region of REGIONS) {
   const candidate = candidateFor("region", region.id);
   add(region.en, candidate);
   add(region.zh, candidate);
+  for (const alias of region.aliases ?? []) add(alias, candidate);
 }
 for (const subregion of SUBREGIONS) {
   const candidate = candidateFor("subregion", subregion.id);

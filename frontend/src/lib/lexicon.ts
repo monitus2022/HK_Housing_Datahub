@@ -157,20 +157,47 @@ const GLUE = new Set([
 
 /** Phrases we understand as a concept but cannot express as a filter. */
 const UNSUPPORTED: { pattern: RegExp; label: string }[] = [
-  { pattern: /\b(?:sea|harbour|harbor|mountain|park|river) ?view\b/, label: "View (no view data)" },
+  {
+    pattern: /\b(?:sea|harbour|harbor|mountain|park|river) ?view\b/,
+    label: "View (no view data)",
+  },
   { pattern: /\bquiet\b/, label: "Quiet (no noise data)" },
   { pattern: /\b(?:pet|pets) ?friendly\b/, label: "Pet policy (no data)" },
   { pattern: /\b(?:furnished|unfurnished)\b/, label: "Furnishing (no data)" },
   { pattern: /\b(?:car ?park|parking)\b/, label: "Parking (no data)" },
-  { pattern: /\b(?:near|close to|next to) ?(?:the )?mtr\b/, label: "MTR proximity (line-level data only)" },
-  { pattern: /(?:^| )mtr(?: station)?(?= |$)/, label: "MTR proximity (line-level data only)" },
-  { pattern: /\b(?:good|great|top|best) ?schools?\b/, label: "School quality (net membership only)" },
-  { pattern: /(?:^| )(?:海景|海景房|維港景|山景|河景)(?= |$)/, label: "View (no view data)" },
-  { pattern: /(?:^| )(?:安靜|清靜|寧靜)(?= |$)/, label: "Quiet (no noise data)" },
+  {
+    pattern: /\b(?:near|close to|next to) ?(?:the )?mtr\b/,
+    label: "MTR proximity (line-level data only)",
+  },
+  {
+    pattern: /(?:^| )mtr(?: station)?(?= |$)/,
+    label: "MTR proximity (line-level data only)",
+  },
+  {
+    pattern: /\b(?:good|great|top|best) ?schools?\b/,
+    label: "School quality (net membership only)",
+  },
+  {
+    pattern: /(?:^| )(?:海景|海景房|維港景|山景|河景)(?= |$)/,
+    label: "View (no view data)",
+  },
+  {
+    pattern: /(?:^| )(?:安靜|清靜|寧靜)(?= |$)/,
+    label: "Quiet (no noise data)",
+  },
   { pattern: /(?:^| )(?:車位|停車位)(?= |$)/, label: "Parking (no data)" },
-  { pattern: /(?:^| )(?:近地鐵|近港鐵|地鐵站|港鐵站)(?= |$)/, label: "MTR proximity (line-level data only)" },
-  { pattern: /(?:^| )(?:好校網|名校網)(?= |$)/, label: "School quality (net membership only)" },
-  { pattern: /(?:^| )(?:連傢俬|有傢俬|包傢俬)(?= |$)/, label: "Furnishing (no data)" },
+  {
+    pattern: /(?:^| )(?:近地鐵|近港鐵|地鐵站|港鐵站)(?= |$)/,
+    label: "MTR proximity (line-level data only)",
+  },
+  {
+    pattern: /(?:^| )(?:好校網|名校網)(?= |$)/,
+    label: "School quality (net membership only)",
+  },
+  {
+    pattern: /(?:^| )(?:連傢俬|有傢俬|包傢俬)(?= |$)/,
+    label: "Furnishing (no data)",
+  },
   { pattern: /(?:^| )(?:寵物|可養寵物)(?= |$)/, label: "Pet policy (no data)" },
 ];
 
@@ -181,19 +208,20 @@ const BEDROOM_WORDS: Record<string, number> = {
   four: 4,
   five: 5,
   six: 6,
-  "一": 1,
-  "二": 2,
-  "兩": 2,
-  "两": 2,
-  "三": 3,
-  "四": 4,
-  "五": 5,
-  "六": 6,
+  一: 1,
+  二: 2,
+  兩: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
 };
 
 const SORT_WORDS: { pattern: RegExp; key: SortKey; label: string }[] = [
   {
-    pattern: /(?:^| )(?:cheapest|cheap|budget|lowest price|lowest priced)(?= |$)/,
+    pattern:
+      /(?:^| )(?:cheapest|cheap|budget|lowest price|lowest priced)(?= |$)/,
     key: "latest_price",
     label: "Cheapest first",
   },
@@ -270,10 +298,10 @@ const SIZE_ALTERNATIVES: Record<SizeBand, { min: string; max: string }[]> = {
 
 /** 大/細/中 are only size words next to 單位; a bare 大 would eat 大埔. */
 const CJK_SIZE_BANDS: Record<string, SizeBand> = {
-  "大": "large",
-  "細": "small",
-  "中": "middle",
-  "中型": "middle",
+  大: "large",
+  細: "small",
+  中: "middle",
+  中型: "middle",
 };
 
 /** Line names, plus the shorthand people actually type.
@@ -308,7 +336,9 @@ function consume(rest: string, pattern: RegExp): Consumption | null {
   const match = rest.match(pattern);
   if (!match || match.index === undefined) return null;
   const restAfter =
-    rest.slice(0, match.index) + " " + rest.slice(match.index + match[0].length);
+    rest.slice(0, match.index) +
+    " " +
+    rest.slice(match.index + match[0].length);
   return { rest: restAfter, match };
 }
 
@@ -344,22 +374,22 @@ function toNumber(raw: string): number {
 }
 
 const CJK_DIGITS: Record<string, number> = {
-  "零": 0,
-  "〇": 0,
-  "一": 1,
-  "二": 2,
-  "兩": 2,
-  "两": 2,
-  "三": 3,
-  "四": 4,
-  "五": 5,
-  "六": 6,
-  "七": 7,
-  "八": 8,
-  "九": 9,
+  零: 0,
+  〇: 0,
+  一: 1,
+  二: 2,
+  兩: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
 };
 
-const CJK_UNITS: Record<string, number> = { "十": 10, "百": 100, "千": 1000 };
+const CJK_UNITS: Record<string, number> = { 十: 10, 百: 100, 千: 1000 };
 
 /** "五百萬" -> 5,000,000. Arabic forms like "1dot5萬" go through `toNumber`. */
 function parseCjkNumber(raw: string): number | null {
@@ -417,7 +447,9 @@ function takeCjkPrice(
     const low = parseCjkNumber(shared.match[1]);
     const high = parseCjkNumber(shared.match[2]);
     const factor =
-      shared.match[3] === "億" || shared.match[3] === "亿" ? 100_000_000 : 10_000;
+      shared.match[3] === "億" || shared.match[3] === "亿"
+        ? 100_000_000
+        : 10_000;
     if (low !== null && high !== null && low <= high) {
       const minimum = String(Math.round(low * factor));
       const maximum = String(Math.round(high * factor));
@@ -448,7 +480,9 @@ function takeCjkPrice(
 
   const ceiling = consume(
     rest,
-    new RegExp(`(?:^| )${CJK_MONEY} ?(?:以下|或以下|以內|以内|樓下|楼下)(?= |$)`),
+    new RegExp(
+      `(?:^| )${CJK_MONEY} ?(?:以下|或以下|以內|以内|樓下|楼下)(?= |$)`,
+    ),
   );
   if (ceiling) {
     const value = cjkMoney(ceiling.match[1]);
@@ -547,9 +581,7 @@ function takeArea(
     floorPrefix ??
     consume(
       rest,
-      new RegExp(
-        `(?:^| )(\\d{2,5}) ?${AREA_UNIT} ?(?:以上|或以上|起)(?= |$)`,
-      ),
+      new RegExp(`(?:^| )(\\d{2,5}) ?${AREA_UNIT} ?(?:以上|或以上|起)(?= |$)`),
     );
   if (floor) {
     const minimum = toSquareFeet(floor.match[1], floor.match[2]);
@@ -620,7 +652,11 @@ function takeEstate(
   if (!estates || estates.length === 0) return null;
   const index = estateIndex(estates);
   const words = rest.split(" ").filter(Boolean);
-  for (let size = Math.min(ESTATE_MAX_WORDS, words.length); size >= 1; size -= 1) {
+  for (
+    let size = Math.min(ESTATE_MAX_WORDS, words.length);
+    size >= 1;
+    size -= 1
+  ) {
     for (let start = 0; start + size <= words.length; start += 1) {
       const span = words.slice(start, start + size).join(" ");
       const key = normalise(span);
@@ -750,12 +786,9 @@ const CJK_SLOT_TERMS = [
 const CJK_HAN = /[\u4e00-\u9fff]/;
 
 /** Region-first directions are one word in Chinese: 九龍東, 港島西. */
-const CJK_DIRECTION_COMPOUNDS = [
-  "香港島",
-  "港島",
-  "九龍",
-  "新界",
-].flatMap((region) => ["東", "南", "西", "北"].map((way) => `${region}${way}`));
+const CJK_DIRECTION_COMPOUNDS = ["香港島", "港島", "九龍", "新界"].flatMap(
+  (region) => ["東", "南", "西", "北"].map((way) => `${region}${way}`),
+);
 
 const CJK_DIRECTION_COMPOUND_SET = new Set(CJK_DIRECTION_COMPOUNDS);
 
@@ -764,12 +797,15 @@ const CJK_LINE_TERMS = MTR_LINES.flatMap((line) =>
 );
 
 /** Characters that can begin a slot after a place, used by the guard below. */
-const SLOT_START = /^[0-9一二三四五六七八九十兩两房最校近海車連有包安清寧好名大細中港東南西北萬呎平區]/;
+const SLOT_START =
+  /^[0-9一二三四五六七八九十兩两房最校近海車連有包安清寧好名大細中港東南西北萬呎平區]/;
 
 const NO_ESTATES: readonly NlEstateName[] = [];
 const PLACE_TERM_SETS = new WeakMap<readonly NlEstateName[], Set<string>>();
 
-function placeTermSet(estates: readonly NlEstateName[] | undefined): Set<string> {
+function placeTermSet(
+  estates: readonly NlEstateName[] | undefined,
+): Set<string> {
   const key = estates ?? NO_ESTATES;
   const cached = PLACE_TERM_SETS.get(key);
   if (cached) return cached;
@@ -818,7 +854,10 @@ function segmentTerms(estates: readonly NlEstateName[] | undefined): string[] {
  * one token and every boundary-based pattern misses. Segmenting known places and
  * slot words first lets the rest of the parser stay word-based.
  */
-function segmentCjk(text: string, estates: readonly NlEstateName[] | undefined): string {
+function segmentCjk(
+  text: string,
+  estates: readonly NlEstateName[] | undefined,
+): string {
   const terms = segmentTerms(estates);
   const placeTerms = placeTermSet(estates);
   return text
@@ -835,7 +874,10 @@ function segmentCjk(text: string, estates: readonly NlEstateName[] | undefined):
           // (九龍東 + 鐵線 = 東鐵線); when it does, the line wins. Only the
           // swallowed character counts - checking `rest` alone would drop a
           // direction that the following line did not swallow (九龍東觀塘綫).
-          if (CJK_DIRECTION_COMPOUND_SET.has(candidate) && !placeTerms.has(candidate)) {
+          if (
+            CJK_DIRECTION_COMPOUND_SET.has(candidate) &&
+            !placeTerms.has(candidate)
+          ) {
             const lineAhead = CJK_LINE_TERMS.some((line) =>
               `${candidate.slice(-1)}${rest}`.startsWith(line),
             );
@@ -965,16 +1007,11 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
     // "mid" must not eat a place: "mid levels central" is a district, so the
     // abbreviation only counts as a size word next to "size"/"sized".
     const middle =
-      consume(
-        rest,
-        /(?:^| )(?:middle|medium) ?(?:size|sized)?(?= |$)/,
-      ) ?? consume(rest, /(?:^| )mid ?(?:size|sized)(?= |$)/);
+      consume(rest, /(?:^| )(?:middle|medium) ?(?:size|sized)?(?= |$)/) ??
+      consume(rest, /(?:^| )mid ?(?:size|sized)(?= |$)/);
     const small = middle
       ? null
-      : consume(
-          rest,
-          /(?:^| )(?:small|compact|tiny) ?(?:size|sized)?(?= |$)/,
-        );
+      : consume(rest, /(?:^| )(?:small|compact|tiny) ?(?:size|sized)?(?= |$)/);
     const large =
       middle || small
         ? null
@@ -1010,71 +1047,98 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
     }
   }
 
-  const cjkPrice = takeCjkPrice(rest);
-  if (cjkPrice) {
-    Object.assign(patch, cjkPrice.patch);
-    spec.applied.push({ field: "Price", value: cjkPrice.label });
-    rest = cjkPrice.rest;
-  } else {
-    const priceRange = consume(
-      rest,
-      /(?:^| )\$?(\d+(?:dot\d+)?) ?(m|k|million|mil) ?(?:-|to)? ?\$?(\d+(?:dot\d+)?) ?(m|k|million|mil)(?= |$)/,
-    );
-    if (priceRange) {
-      const low = toNumber(priceRange.match[1]) * scale(priceRange.match[2]);
-      const high = toNumber(priceRange.match[3]) * scale(priceRange.match[4]);
-      patch.minPrice = String(Math.round(low));
-      patch.maxPrice = String(Math.round(high));
-      spec.applied.push({
-        field: "Price",
-        value: `${moneyLabel(patch.minPrice)} – ${moneyLabel(patch.maxPrice)}`,
-      });
-      rest = priceRange.rest;
-    } else {
-      const priceMax = consume(
+  // "租金2萬以下" is a rent budget, not a sale price. The filters are
+  // sale-only, and applying 20,000 as a sale ceiling returns nothing while
+  // looking like a real filter, so the amount is disclosed and never applied.
+  // Segmentation leaves unknown Chinese prefixes glued to the marker
+  // (`每月租金`, `房租`, `我想租金`), so a CJK marker needs no leading boundary;
+  // it keeps a trailing one so `租約` and `租金回報` are not matched as budgets.
+  // English markers stay token-bound so `rent` cannot match inside a word.
+  const rental = consume(
+    rest,
+    /(?:(?:租金|月租|租價|租賃|出租|承租|租盤|租樓|租屋|租)(?:每月|每年)?(?= |$))|(?:(?:^| )(?:for rent|rent(?:al)?|lease)(?= |$))/,
+  );
+  if (rental) {
+    rest = rental.rest;
+    const amount =
+      consume(
         rest,
-        /(?:under|below|less than|up to|max|cheaper than) ?\$?(\d+(?:dot\d+)?) ?(m|k|million|mil)(?= |$)/,
+        /(?:^| )(?:(?:under|below|up to|less than|over|above|at least) ?)?\$?(\d+(?:dot\d+)?) ?(m|k|million|mil)(?= |$)/,
+      ) ??
+      consume(rest, new RegExp(`(?:^| )(${CJK_MONEY}(?:以下|以上)?)(?= |$)`));
+    if (amount) rest = amount.rest;
+    spec.ignored.push("Rental (rent data is not filterable)");
+  }
+
+  if (!rental) {
+    const cjkPrice = takeCjkPrice(rest);
+    if (cjkPrice) {
+      Object.assign(patch, cjkPrice.patch);
+      spec.applied.push({ field: "Price", value: cjkPrice.label });
+      rest = cjkPrice.rest;
+    } else {
+      const priceRange = consume(
+        rest,
+        /(?:^| )\$?(\d+(?:dot\d+)?) ?(m|k|million|mil) ?(?:-|to)? ?\$?(\d+(?:dot\d+)?) ?(m|k|million|mil)(?= |$)/,
       );
-      if (priceMax) {
-        patch.maxPrice = String(
-          Math.round(toNumber(priceMax.match[1]) * scale(priceMax.match[2])),
-        );
+      if (priceRange) {
+        const low = toNumber(priceRange.match[1]) * scale(priceRange.match[2]);
+        const high = toNumber(priceRange.match[3]) * scale(priceRange.match[4]);
+        patch.minPrice = String(Math.round(low));
+        patch.maxPrice = String(Math.round(high));
         spec.applied.push({
           field: "Price",
-          value: `≤ ${moneyLabel(patch.maxPrice)}`,
+          value: `${moneyLabel(patch.minPrice)} – ${moneyLabel(patch.maxPrice)}`,
         });
-        rest = priceMax.rest;
+        rest = priceRange.rest;
       } else {
-        const priceMin = consume(
+        const priceMax = consume(
           rest,
-          /(?:over|above|more than|at least|min|from) ?\$?(\d+(?:dot\d+)?) ?(m|k|million|mil)(?= |$)/,
+          /(?:under|below|less than|up to|max|cheaper than) ?\$?(\d+(?:dot\d+)?) ?(m|k|million|mil)(?= |$)/,
         );
-        if (priceMin) {
-          patch.minPrice = String(
-            Math.round(toNumber(priceMin.match[1]) * scale(priceMin.match[2])),
+        if (priceMax) {
+          patch.maxPrice = String(
+            Math.round(toNumber(priceMax.match[1]) * scale(priceMax.match[2])),
           );
           spec.applied.push({
             field: "Price",
-            value: `≥ ${moneyLabel(patch.minPrice)}`,
+            value: `≤ ${moneyLabel(patch.maxPrice)}`,
           });
-          rest = priceMin.rest;
+          rest = priceMax.rest;
+        } else {
+          const priceMin = consume(
+            rest,
+            /(?:over|above|more than|at least|min|from) ?\$?(\d+(?:dot\d+)?) ?(m|k|million|mil)(?= |$)/,
+          );
+          if (priceMin) {
+            patch.minPrice = String(
+              Math.round(
+                toNumber(priceMin.match[1]) * scale(priceMin.match[2]),
+              ),
+            );
+            spec.applied.push({
+              field: "Price",
+              value: `≥ ${moneyLabel(patch.minPrice)}`,
+            });
+            rest = priceMin.rest;
+          }
         }
       }
     }
-  }
 
-  // "600萬" alone names an amount but not a direction; saying so beats assuming
-  // a ceiling, which is what a "never silently guess" parser must not do.
-  if (!patch.minPrice && !patch.maxPrice) {
-    const bareCjkPrice = consume(
-      rest,
-      new RegExp(`(?:^| )${CJK_MONEY}(?= |$)`),
-    );
-    if (bareCjkPrice) {
-      spec.ignored.push(
-        `Price ${bareCjkPrice.match[1]} without 以下/以上 (say "${bareCjkPrice.match[1]}以下")`,
+    // "600萬" alone names an amount but not a direction; saying so beats assuming
+    // a ceiling, which is what a "never silently guess" parser must not do.
+    if (!patch.minPrice && !patch.maxPrice) {
+      const bareCjkPrice = consume(
+        rest,
+        new RegExp(`(?:^| )${CJK_MONEY}(?= |$)`),
       );
-      rest = bareCjkPrice.rest;
+      if (bareCjkPrice) {
+        spec.ignored.push(
+          `Price ${bareCjkPrice.match[1]} without 以下/以上 (say "${bareCjkPrice.match[1]}以下")`,
+        );
+        rest = bareCjkPrice.rest;
+      }
     }
   }
 
@@ -1125,10 +1189,16 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
           scale /= 10;
         }
         const minimum = toSquareFeet(bareArea.match[1], bareArea.match[2]);
-        const maximum = toSquareFeet(String(raw + width - 1), bareArea.match[2]);
+        const maximum = toSquareFeet(
+          String(raw + width - 1),
+          bareArea.match[2],
+        );
         patch.minNetArea = minimum;
         patch.maxNetArea = maximum;
-        spec.applied.push({ field: "Area", value: areaLabel(minimum, maximum) });
+        spec.applied.push({
+          field: "Area",
+          value: areaLabel(minimum, maximum),
+        });
         rest = bareArea.rest;
       }
     }
@@ -1214,7 +1284,10 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
 
   // "school net" with no number or name names the concept but no value.
   if (!patch.schoolNet) {
-    const bareNet = consume(rest, /(?:school net|schoolnet|校網|學校網)(?= |$)/);
+    const bareNet = consume(
+      rest,
+      /(?:school net|schoolnet|校網|學校網)(?= |$)/,
+    );
     if (bareNet) {
       spec.ignored.push("School net without a number or name");
       rest = bareNet.rest;
@@ -1274,7 +1347,10 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
     );
   const ageWord = agePhraseIsPlace
     ? null
-    : consume(rest, /(?:^| )(?:new build|newly built|brand new|new|新樓)(?= |$)/);
+    : consume(
+        rest,
+        /(?:^| )(?:new build|newly built|brand new|new|新樓)(?= |$)/,
+      );
   if (ageWord) {
     patch.maxBuildingAge = String(NEW_BUILD_YEARS);
     spec.applied.push({
@@ -1321,9 +1397,8 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
         ? componentOf(candidate.label, typedSpan)
         : "";
     // One geo label ships with a double space before its slash.
-    const district = (CJK.test(typed)
-      ? (candidate.zh ?? candidate.label)
-      : candidate.label
+    const district = (
+      CJK.test(typed) ? (candidate.zh ?? candidate.label) : candidate.label
     ).replace(/\s+/g, " ");
     // 中上環 is the Chinese label of "Sheung Wan / Central": the component and
     // the district are the same word, so a suffix would only repeat it.
@@ -1435,10 +1510,10 @@ function unfoldDots(text: string): string {
 
 /** The direction word inside a span, for the question and hint refinement. */
 const CJK_DIRECTION_WORDS: Record<string, string> = {
-  "東": "east",
-  "南": "south",
-  "西": "west",
-  "北": "north",
+  東: "east",
+  南: "south",
+  西: "west",
+  北: "north",
 };
 
 function directionWord(span: string): string | null {

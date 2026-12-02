@@ -15,6 +15,8 @@ export interface GeoRegion {
   id: string;
   en: string;
   zh: string | null;
+  /** Curated spellings people actually type, e.g. 港島 for Hong Kong Island. */
+  aliases?: string[];
   estates: number;
 }
 
@@ -128,6 +130,7 @@ function buildPlaceIndex(): Map<string, GeoScope> {
     const scope: GeoScope = { regionId: region.id };
     add(region.en, scope);
     add(region.zh, scope);
+    for (const alias of region.aliases ?? []) add(alias, scope);
   }
   for (const subregion of SUBREGIONS) {
     const scope: GeoScope = {

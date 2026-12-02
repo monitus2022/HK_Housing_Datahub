@@ -362,6 +362,130 @@ Read the number as a yardstick for this generator, not as real-user accuracy.
 - **Contradiction check.** No row may carry mutually exclusive labels
   (e.g. `minNetArea > maxNetArea`, a district outside its subregion).
 
+### What the audit measured
+
+**Human labels.** 91 rows were labelled blind — 60 from the random block and
+31 from the abstain block — against the conventions above. The human and the
+generator agree on **91 of 91** rows: the sentences say what the generator
+intended, within the conventions we had to pin down first (under/below is an
+upper bound, a district component is typed as written, a place is a filter so
+the row is `applied`, and a bare compass word is `ambiguous` while `南區` is not).
+With no disagreements the rule of three bounds the error rate at **5.0%** on the
+random slice (3/60) and **9.7%** on abstain (3/31), which meets the ≥95% and
+≥90% gates.
+
+Two limits belong with that number. The first batch of 20 exposed five
+conventions that were then fixed, so this measures a human reading the sentences
+*under the final rules*, not an unguided reading. And the sample is 91, not the
+150 + 80 originally planned: "no observed error in 60" is what the gate needs,
+not a precise 95%.
+
+**Teacher.** The local 4B (`qwen3.5:4b` via Ollama, 4-bit, ~5 s/row) was tested
+on the same rows. The interface matters far more than the wording: it copies
+**spans** (`place: "Sai Kung"`, `maxPrice: "under 3m"`) and the harness decides
+everything else deterministically — `kind` is derived (refused → ambiguous →
+applied if any slot → ignored-only), places resolve against the gazetteer, and
+prices, areas, bands and bound roles are normalised by rule. Asking the same
+model for a finished JSON spec scored **62.6%**; the span interface scored
+**97.8%** with no change of weights.
+
+| run | rows | overall | random | abstain |
+|---|---|---|---|---|
+| tuned 91 (prompt chosen on these) | 91 | 97.8% | 96.7% | 100% |
+| **fresh 45, never used for tuning** | 45 | **93.3%** | **90.0%** | **100%** |
+
+The fresh number is the claim; the tuned one only shows the prompt had headroom.
+All three fresh failures are **term spotting**, not judgement: `800 sq ft`
+missed entirely, the partial name `south island` not recognised as a line, and
+`葵涌東涌線` — a place and a line in one unspaced token — answered `ambiguous`.
+Judgement is solved: `kind`, out-of-scope refusal and abstention were right on
+every fresh row.
+
+The conclusion is architectural, not parametric. Knowing that `東涌線` inside
+`葵涌東涌線` names a line is a gazetteer lookup; a bigger model would pay 10–20 h
+per pass and still lose that row. **The term spotter should hand the model
+candidate spans, and the model should decide which of them the sentence uses.**
+That does not break the "the lexicon's parse is never the label" rule: the
+spotter proposes spans, the model chooses, the normaliser assigns values.
+
+Two rules keep this comparison honest, and both are cheap to state and easy to
+break: exemplars in the prompt must come from rows **outside** the audit sample,
+and the tuned and fresh numbers are always reported together.
+
+### Run log: what actually moved the number
+
+The teacher was tuned over nine versions on the 91 rows. The pattern is the
+point: **every gain came from changing what the model is asked to output, never
+from rewording the instruction.** Recording it here because the sequence is the
+evidence for the design, not the final score.
+
+| version | what changed | overall | random | abstain |
+|---|---|---|---|---|
+| v1 | one JSON spec, free-form fields | 62.6% | 61.7% | 64.5% |
+| v2 | gazetteer rendered as `en / zh (level)` lines | 26.4% | — | — |
+| v3 | gazetteer as one flat name list + abbreviations | 56.0% | 55.0% | 58.1% |
+| v5 | **spans** instead of values; model flags `kind` | 65.9% | 61.7% | 74.2% |
+| v6 | **spans only**; `kind` derived by the harness | 83.5% | 81.7% | 87.1% |
+| v8 | + 5 exemplars, none from the audit | 92.3% | 95.0% | 87.1% |
+| v9 | + 3 exemplars for `newest`, `near mtr`, opaque names | 97.8% | 96.7% | 100% |
+| v10 | + bound-role rule in the normaliser (no model change) | 100% | 100% | 100% |
+| **fresh 45** | same prompt and harness, unseen rows | **93.3%** | **90.0%** | **100%** |
+
+Failures the harness fixed, and what each one taught:
+
+- **v2 → 26.4%**: a model asked to copy a place echoes the *whole* gazetteer line
+  (`"Ma Wan / 馬灣"`). Any list handed to a model must contain only the string it
+  should copy.
+- **v5 → 65.9%**: asked whether the sentence was "only a compass direction", it
+  said yes for `Eastern`, `東涌` and `港島西` — the compass word is *inside* the
+  place name. A rule the lexicon already encodes should never be re-asked of the
+  model.
+- **v6 → 83.5%**: deriving `kind` removed a whole error class. `kind` is a
+  consequence of the parse, not a prediction.
+- **v9 residual**: `under 3m` written to `minPrice`. A surface word decides that
+  bound, so the normaliser decides it; the model's job is to find the span.
+- **fresh 45 residual**: all three are term spotting — `800 sq ft` missed,
+  `south island` not recognised, `葵涌東涌線` split into a place and a line. No
+  amount of prompting fixed any of them, which is why the next step is the
+  candidate channel rather than a bigger teacher.
+
+The harness that produced these numbers is a local script (it reads
+`data/label/labels-done.csv`, `data/nl-label-key.json` and
+`data/nl/candidates.jsonl`, all gitignored). It moves into `scripts/` with the
+candidate-channel phase so the figures are reproducible from a checkout plus the
+local data.
+
+### Two district labels that no speaker produces
+
+`geo.json` is a faithful copy of HKP's hierarchy, so two of its 60 district
+labels are administrative names rather than places people name:
+
+| District | Estates | What a speaker says instead |
+|---|---|---|
+| `201006` 將軍澳市中心 | 20 of the 63 in 將軍澳 | `將軍澳` (subregion `2010`) |
+| `301502` 新界北 | the 44 North-district estates outside 上水/粉嶺 | `北區` (subregion `3015`) |
+
+The parser keeps both names exact: typing `將軍澳市中心` applies the narrower
+district filter, because the source data is the authority and the precision is
+real (20 estates, not 63). For **labelling and teacher scoring**, the parent
+subregion is an accepted alternative, and the district an accepted alternative
+for the parent. Both directions are tolerated:
+
+| Typed | Applies | Also accepted |
+|---|---|---|
+| `將軍澳市中心` | district `201006` | subregion `2010` |
+| `新界北` | district `301502` | subregion `3015` |
+
+Every other district stays an exact match. 3,878 of the 6,000 candidates plant a
+district, so a blanket "the parent is fine" rule would let a teacher collapse
+any district to its subregion and score 100% while returning the wrong filter.
+Only 273 candidates (4.5%) fall on the two tolerated pairs.
+
+The same rule does *not* extend to compass words. A bare direction (`south
+side`, `west side`, `東`, `想搵北`) is still `ambiguous`, because no area is
+named; a place whose name contains a compass word (`南區`, `港島西`, `新界北`)
+is a place.
+
 ### Teacher selection (two stages)
 
 The teacher is not fine-tuned; it only labels. So the cheap question is "which
@@ -446,6 +570,37 @@ seeing the numbers is too late.
   are excluded from the margin set, which is what produces the district.
 - Place hints are capped at four and listed in gazetteer order, not ranked by
   distance. Size hints are not capped.
+- **`近地鐵` with no line is disclosed as ignored**, but the data supports a
+  filter: `estate_mtr_lines` records at least one nearby line for 1,773 of the
+  9,750 estates (18%). The MTR control is already a single select bound to
+  `mtrLine` and the `mtr` URL param, so "any line" is one extra option and one
+  branch in `matchesFilters`, not a second field. Do this before bulk training:
+  the 52 candidates that mention near-MTR need the slot planted, or the student
+  never learns the most common HK search phrase.
+- **Facilities have data but no filter.** `facilities` holds nine types
+  (clubhouse, pool, kids, sports, entertainment, catering, health & beauty,
+  recreational area, mall) with 4,268 estate links, and none of it is exposed in
+  the panel, the lexicon or the dataset. `flats with pool in 沙田` is answerable
+  today (734 estates have a pool). The unsupported vocabulary deliberately avoids
+  these words so the dataset does not teach the model to discard filterable
+  concepts.
+- **The teacher needs candidate spans, not more parameters.** Nine prompt
+  versions plateaued at the same residue: term spotting in unspaced Chinese
+  (`葵涌東涌線`), partial line names (`south island`) and a missed area phrase.
+  The fix is to run the deterministic spotter first and pass its candidate spans
+  to the model, which then decides which the sentence uses. Scale the teacher
+  only if that still leaves gaps.
+- **Rent is disclosed, not applied.** `租金2萬以下` used to set a 20,000 sale
+  ceiling, the one false filter the probe found. The filters are sale-only, so a
+  rent budget is reported and never applied: `租金`, `月租`, `租價`, `租賃`,
+  `出租`, `承租`, `租盤`, `租樓`, `租屋`, bare `租` and the English
+  `rent`/`rental`/`for rent`/`lease` all consume the amount and disclose. A real
+  rent mode needs its own filter and a separate price scale.
+- **Parking (`車位`, `parking`) is not in the facility list**, so it is
+  unfilterable rather than unfiltered: there is no column to filter on. A row
+  naming it stays `applied` on whatever else it names, with `Ignored: parking`
+  disclosed — refusing would empty the page over a concept the data cannot
+  express.
 
 ## 8. Files and commands
 
