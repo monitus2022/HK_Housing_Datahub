@@ -1,7 +1,8 @@
 # Natural-language search — lexicon and model development
 
-How the single-line estate search (P3) decides what a sentence means, how flat
-size is judged, and how the reference model (P4/P5) will be built and gated.
+How the single-line search (P3) decides what a sentence means across the estate
+directory and the unit search, how flat size is judged, and how the reference
+model (P4/P5) will be built and gated.
 
 Epic: [#145](https://github.com/monitus2022/HK_Housing_Datahub/issues/145).
 This document is the repository-side record; the issue carries the discussion.
@@ -567,6 +568,13 @@ seeing the numbers is too late.
 - `school net N` sets the net **name**, because the filter is name-based and
   several nets share one; it therefore covers every net with that name and the UI
   says so.
+- **The spec is target-agnostic; application is not.** Estate search applies only
+  the static building attributes. Bedrooms, price, area and net-ft slots belong
+  to the Units view, where they filter actual sale rows, so the estate view
+  routes such a sentence instead of turning it back into a latest-sale proxy.
+  `specToState` maps the estate subset and `specToTransactionFilters` the unit
+  subset, which is why one parser and one student serve both grains. `most
+  active` is estate-only; Units discloses that it sorted by sale date instead.
 - `shatn` resolves to the Sha Tin **district** (`301702`, with subregion `3017`
   filled in) while exact `Sha Tin` stops at the subregion `3017`; related rivals
   are excluded from the margin set, which is what produces the district.
