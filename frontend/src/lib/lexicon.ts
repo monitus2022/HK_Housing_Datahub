@@ -431,6 +431,300 @@ function cjkMoney(raw: string): number | null {
   return Math.round(amount * factor);
 }
 
+/**
+ * Chinese amounts are colloquial: 一萬五 is 15,000 and 一萬五千 is also
+ * 15,000, while 一萬零五 is 10,005. `parseCjkNumber` reads a single unit, so
+ * the ten-thousand form is handled here before the fallback.
+ */
+function parseCjkAmount(raw: string): number | null {
+  if (/^\d+(?:dot\d+)?$/.test(raw)) return toNumber(raw);
+  const match = raw.match(/^(.*?)(萬|万)(.*)$/);
+  if (!match) return parseCjkNumber(raw);
+  const head = match[1] === "" ? 1 : parseCjkNumber(match[1]);
+  if (head === null) return null;
+  const tail = match[3];
+  if (tail === "") return head * 10_000;
+  const rest = /^\d+$/.test(tail) ? Number(tail) : parseCjkNumber(tail);
+  if (rest === null) return null;
+  // A single trailing digit after 萬 means thousands: 一萬五 = 15,000.
+  const trailing =
+    tail.length === 1 && !/[十百千]/.test(tail) ? rest * 1_000 : rest;
+  return head * 10_000 + trailing;
+}
+
+/** Read a rate amount: 15k, 15000, 2萬, 1.5萬, 一萬五, 萬五. */
+function rateValue(raw: string): number | null {
+  const match = raw.match(
+    /^(\d+(?:dot\d+)?|[零〇一二兩两三四五六七八九十百千萬万]+) ?(萬|万|億|亿|k|m|million|mil)?$/,
+  );
+  if (!match) return null;
+  const base = parseCjkAmount(match[1]);
+  if (base === null || base <= 0) return null;
+  return Math.round(base * unitFactor(match[2] ?? ""));
+}
+
+function unitFactor(unit: string): number {
+  if (unit === "萬" || unit === "万") return 10_000;
+  if (unit === "億" || unit === "亿") return 100_000_000;
+  return unit ? scale(unit) : 1;
+}
+
+// A filler between the rate marker and its amount: 每呎約2萬, 每呎大概2萬.
+const PER_FT_ABOUT = "(?:(?:約|大約|大概|around|about) ?)?";
+const PER_FT_CJK = "(?:每(?:平方|方)?呎價?|呎價)";
+const PER_FT_EN = "(?:per (?:sq ?ft|sqft|square (?:foot|feet|ft)|ft)|psf)";
+const PER_FT_AMOUNT =
+  "((?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬万]+) ?(?:萬|万|億|亿|k|m|million|mil)?)";
+const PER_FT_SCALED =
+  "((?:\\d+(?:dot\\d+)?) ?(?:萬|万|億|亿|k|m|million|mil)|[零〇一二兩两三四五六七八九十百千萬万]+)";
+const PER_M2_CJK = "(?:每(?:平方公尺|平方米|平米))";
+const PER_M2_EN = "(?:per (?:sq ?m|sqm|square met(?:er|re)s?|m2))";
+
+type PerFtPrice =
+  | {
+      kind: "price";
+      rest: string;
+      patch: Partial<EstateFilters>;
+      label: string;
+    }
+  | { kind: "unsupported"; rest: string }
+  | { kind: "unreadable"; rest: string };
+
+/**
+ * "under 15k per sq ft", "每呎一萬五以下" -> a per-ft² price patch.
+ *
+ * This must run before the absolute-price block: otherwise `15k` becomes
+ * `maxPrice = 15000`, a sale ceiling that returns nothing.
+ */
+function takePerFtPrice(rest: string): PerFtPrice | null {
+  const label = (minimum: string, maximum: string) => {
+    if (minimum && maximum) {
+      return `${moneyLabel(minimum)}–${moneyLabel(maximum)}/ft²`;
+    }
+    return minimum
+      ? `≥ ${moneyLabel(minimum)}/ft²`
+      : `≤ ${moneyLabel(maximum)}/ft²`;
+  };
+
+  // A per-square-metre rate is a unit the panel cannot express. Consume the
+  // phrase so it can never fall through to the sale-price parser.
+  const metre =
+    consume(
+      rest,
+      new RegExp(
+        `${PER_M2_CJK} ?${PER_FT_ABOUT}${PER_FT_AMOUNT}(?: ?(?:至|到) ?${PER_FT_AMOUNT})?(?:蚊|元|港元)? ?(?:以下|或以下|以內|以内|樓下|楼下|以上|或以上|起)?(?= |$)`,
+      ),
+    ) ??
+    consume(
+      rest,
+      new RegExp(
+        `(?:^| )(?:(?:under|below|less than|up to|max|cheaper than|over|above|more than|at least|min|from) )?\\$?${PER_FT_AMOUNT} ?${PER_M2_EN}(?= |$)`,
+      ),
+    ) ??
+    consume(rest, new RegExp(`${PER_M2_EN} ?${PER_FT_AMOUNT}(?= |$)`));
+  if (metre) return { kind: "unsupported", rest: metre.rest };
+
+  const cjkRange = consume(
+    rest,
+    new RegExp(
+      `${PER_FT_CJK} ?${PER_FT_ABOUT}${PER_FT_AMOUNT} ?(?:至|到) ?${PER_FT_AMOUNT}(?:蚊|元|港元)?(?= |$)`,
+    ),
+  );
+  if (cjkRange) {
+    const low = rateValue(cjkRange.match[1]);
+    const high = rateValue(cjkRange.match[2]);
+    if (low !== null && high !== null && low <= high) {
+      const minimum = String(low);
+      const maximum = String(high);
+      return {
+        kind: "price",
+        rest: cjkRange.rest,
+        patch: { minNetFtPrice: minimum, maxNetFtPrice: maximum },
+        label: label(minimum, maximum),
+      };
+    }
+  }
+
+  const cjkCeiling = consume(
+    rest,
+    new RegExp(
+      `${PER_FT_CJK} ?${PER_FT_ABOUT}${PER_FT_AMOUNT} ?(?:蚊|元|港元)? ?(?:以下|或以下|以內|以内|樓下|楼下)(?= |$)`,
+    ),
+  );
+  if (cjkCeiling) {
+    const value = rateValue(cjkCeiling.match[1]);
+    if (value !== null) {
+      const maximum = String(value);
+      return {
+        kind: "price",
+        rest: cjkCeiling.rest,
+        patch: { maxNetFtPrice: maximum },
+        label: label("", maximum),
+      };
+    }
+  }
+
+  const cjkFloor = consume(
+    rest,
+    new RegExp(
+      `${PER_FT_CJK} ?${PER_FT_ABOUT}${PER_FT_AMOUNT} ?(?:蚊|元|港元)? ?(?:以上|或以上|起)(?= |$)`,
+    ),
+  );
+  if (cjkFloor) {
+    const value = rateValue(cjkFloor.match[1]);
+    if (value !== null) {
+      const minimum = String(value);
+      return {
+        kind: "price",
+        rest: cjkFloor.rest,
+        patch: { minNetFtPrice: minimum },
+        label: label(minimum, ""),
+      };
+    }
+  }
+
+  const cjkBare = consume(
+    rest,
+    new RegExp(
+      `${PER_FT_CJK} ?${PER_FT_ABOUT}${PER_FT_AMOUNT}(?:蚊|元|港元)?(?= |$)`,
+    ),
+  );
+  if (cjkBare) {
+    const value = rateValue(cjkBare.match[1]);
+    if (value !== null) {
+      return {
+        kind: "price",
+        rest: cjkBare.rest,
+        patch: {},
+        label: `${moneyLabel(String(value))}/ft²`,
+      };
+    }
+  }
+
+  // A range needs an explicit separator or a unit/long number on both sides,
+  // or `15k` splits into `1` and `5k`.
+  const enRange =
+    consume(
+      rest,
+      new RegExp(
+        `(?:^| )\\$?${PER_FT_SCALED} ?(?:-|to) ?\\$?${PER_FT_SCALED} ?${PER_FT_EN}(?= |$)`,
+      ),
+    ) ??
+    consume(
+      rest,
+      new RegExp(
+        `(?:^| )\\$?((?:\\d+(?:dot\\d+)?) ?(?:萬|万|億|亿|k|m|million|mil)) \\$?((?:\\d+(?:dot\\d+)?) ?(?:萬|万|億|亿|k|m|million|mil)) ?${PER_FT_EN}(?= |$)`,
+      ),
+    ) ??
+    consume(
+      rest,
+      new RegExp(
+        `(?:^| )\\$?(\\d+(?:dot\\d+)?) ?(?:-|to) ?\\$?(\\d+(?:dot\\d+)?) ?(萬|万|億|亿|k|m|million|mil) ?${PER_FT_EN}(?= |$)`,
+      ),
+    ) ??
+    consume(
+      rest,
+      new RegExp(
+        `(?:^| )\\$?(\\d+(?:dot\\d+)?) \\$?(\\d+(?:dot\\d+)?) ?(萬|万|億|亿|k|m|million|mil) ?${PER_FT_EN}(?= |$)`,
+      ),
+    ) ??
+    consume(
+      rest,
+      new RegExp(
+        `(?:^| )\\$?(\\d{3,}) ?(?:-|to) ?\\$?(\\d{3,}) ?${PER_FT_EN}(?= |$)`,
+      ),
+    ) ??
+    consume(
+      rest,
+      new RegExp(`(?:^| )\\$?(\\d{3,}) \\$?(\\d{3,}) ?${PER_FT_EN}(?= |$)`),
+    );
+  if (enRange) {
+    const inherited =
+      enRange.match[3] !== undefined ? unitFactor(enRange.match[3]) : null;
+    const first = toNumber(enRange.match[1]);
+    // `10 to 15k` means 10k–15k; `10000 to 15k` is already absolute.
+    const low =
+      inherited === null
+        ? rateValue(enRange.match[1])
+        : Math.round(first < 1_000 ? first * inherited : first);
+    const high =
+      inherited === null
+        ? rateValue(enRange.match[2])
+        : Math.round(toNumber(enRange.match[2]) * inherited);
+    if (low !== null && high !== null && low <= high) {
+      const minimum = String(low);
+      const maximum = String(high);
+      return {
+        kind: "price",
+        rest: enRange.rest,
+        patch: { minNetFtPrice: minimum, maxNetFtPrice: maximum },
+        label: label(minimum, maximum),
+      };
+    }
+  }
+
+  const enCeiling = consume(
+    rest,
+    new RegExp(
+      `(?:^| )(?:under|below|less than|up to|max|cheaper than) ?\\$?${PER_FT_AMOUNT} ?${PER_FT_EN}(?= |$)`,
+    ),
+  );
+  if (enCeiling) {
+    const value = rateValue(enCeiling.match[1]);
+    if (value !== null) {
+      const maximum = String(value);
+      return {
+        kind: "price",
+        rest: enCeiling.rest,
+        patch: { maxNetFtPrice: maximum },
+        label: label("", maximum),
+      };
+    }
+  }
+
+  const enFloor = consume(
+    rest,
+    new RegExp(
+      `(?:^| )(?:over|above|more than|at least|min|from) ?\\$?${PER_FT_AMOUNT} ?${PER_FT_EN}(?= |$)`,
+    ),
+  );
+  if (enFloor) {
+    const value = rateValue(enFloor.match[1]);
+    if (value !== null) {
+      const minimum = String(value);
+      return {
+        kind: "price",
+        rest: enFloor.rest,
+        patch: { minNetFtPrice: minimum },
+        label: label(minimum, ""),
+      };
+    }
+  }
+
+  const enBare = consume(
+    rest,
+    new RegExp(`(?:^| )\\$?${PER_FT_AMOUNT} ?${PER_FT_EN}(?= |$)`),
+  );
+  if (enBare) {
+    const value = rateValue(enBare.match[1]);
+    if (value !== null) {
+      return {
+        kind: "price",
+        rest: enBare.rest,
+        patch: {},
+        label: `${moneyLabel(String(value))}/ft²`,
+      };
+    }
+  }
+
+  // A marker we cannot read is still not a sale price: consume it and say so,
+  // rather than letting the absolute-price block read the amount.
+  const unreadable = consume(rest, new RegExp(`${PER_FT_CJK}\\S*`));
+  if (unreadable) return { kind: "unreadable", rest: unreadable.rest };
+
+  return null;
+}
+
 /** "600萬以下", "五百萬以上", "500萬至800萬" -> a price patch. */
 function takeCjkPrice(
   rest: string,
@@ -926,8 +1220,14 @@ function segmentCjk(
 export function parseQuery(text: string, options: NlOptions = {}): NlParse {
   // Keep decimal points that would otherwise be stripped as punctuation:
   // "6.5m" becomes "6dot5m", and the price patterns read the word back.
+  // Join a thousands separator first, so "$15,000" is one number, not "15 000".
   const input = segmentCjk(
-    normalise(text.replace(/(\d)\.(\d)/g, "$1dot$2")),
+    normalise(
+      text
+        .normalize("NFKC")
+        .replace(/(\d),(?=\d{3}(?!\d))/g, "$1")
+        .replace(/(\d)\.(\d)/g, "$1dot$2"),
+    ),
     options.estates,
   );
   if (!input) {
@@ -1052,25 +1352,69 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
   // looking like a real filter, so the amount is disclosed and never applied.
   // Segmentation leaves unknown Chinese prefixes glued to the marker
   // (`每月租金`, `房租`, `我想租金`), so a CJK marker needs no leading boundary;
-  // it keeps a trailing one so `租約` and `租金回報` are not matched as budgets.
+  // it keeps a trailing one so `租金回報` is not matched. `租約` is excluded
+  // from the marker regex and handled by the magnitude probe below.
   // English markers stay token-bound so `rent` cannot match inside a word.
-  const rental = consume(
-    rest,
-    /(?:(?:租金|月租|租價|租賃|出租|承租|租盤|租樓|租屋|租)(?:每月|每年)?(?= |$))|(?:(?:^| )(?:for rent|rent(?:al)?|lease)(?= |$))/,
+  const TENANCY_AMOUNT =
+    "(?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬万]+) ?(?:萬|万|億|亿)?";
+  // `租約2萬以下` is a tenancy budget, but `租約 600萬以下` is a sale under
+  // a tenancy. The magnitude separates them: monthly rents are below 1M.
+  const tenancy = new RegExp(
+    `租約 ?(?:約|大約|大概)? ?(${TENANCY_AMOUNT}) ?(?:(?:至|到) ?(${TENANCY_AMOUNT}))? ?(?:以下|或以下|以內|以内|樓下|楼下|以上|或以上|起)?(?= |$)`,
   );
+  const tenancyMatch = rest.match(tenancy);
+  const tenancyValue = tenancyMatch ? rateValue(tenancyMatch[1]) : null;
+  const tenancyHigh =
+    tenancyMatch && tenancyMatch[2] ? rateValue(tenancyMatch[2]) : tenancyValue;
+  const tenancyRent =
+    tenancyValue !== null &&
+    tenancyValue > 0 &&
+    tenancyHigh !== null &&
+    tenancyHigh < 1_000_000
+      ? consume(rest, tenancy)
+      : null;
+
+  const rental =
+    tenancyRent ??
+    consume(
+      rest,
+      /(?:(?:租金|月租|租價|租賃|出租|承租|租盤|租樓|租屋|租(?!約))(?:每月|每年)?(?: ?(?:約|大約|大概|around|about))?(?: ?(?:每(?:平方|方)?呎|呎價))?(?: ?(?:約|大約|大概|around|about))?(?= |$|\d|[零〇一二兩两三四五六七八九十百千萬万]))|(?:(?:^| )(?:for rent|rent(?:al)?|lease)(?= |$))/,
+    );
   if (rental) {
     rest = rental.rest;
     const amount =
       consume(
         rest,
-        /(?:^| )(?:(?:under|below|up to|less than|over|above|at least) ?)?\$?(\d+(?:dot\d+)?) ?(m|k|million|mil)(?= |$)/,
+        /(?:^| )(?:約|大約|大概|around|about)? ?(?:(?:under|below|up to|less than|over|above|at least) ?)?\$?(\d+(?:dot\d+)?) ?(m|k|million|mil)(?= |$)/,
       ) ??
-      consume(rest, new RegExp(`(?:^| )(${CJK_MONEY}(?:以下|以上)?)(?= |$)`));
+      consume(
+        rest,
+        new RegExp(
+          `(?:^| )(?:約|大約|大概|around|about)? ?(${CJK_MONEY}(?:以下|以上)?)(?= |$)`,
+        ),
+      );
     if (amount) rest = amount.rest;
     spec.ignored.push("Rental (rent data is not filterable)");
   }
 
   if (!rental) {
+    const perFt = takePerFtPrice(rest);
+    if (perFt) {
+      rest = perFt.rest;
+      if (perFt.kind === "unsupported") {
+        spec.ignored.push("Per-square-metre price (the filter is HK$/ft²)");
+      } else if (perFt.kind === "unreadable") {
+        spec.ignored.push("Per-ft² price (could not read an amount)");
+      } else if (perFt.patch.minNetFtPrice || perFt.patch.maxNetFtPrice) {
+        Object.assign(patch, perFt.patch);
+        spec.applied.push({ field: "Price/ft²", value: perFt.label });
+      } else {
+        spec.ignored.push(
+          `Per-ft² price ${perFt.label} without under/over (add "under" or "over")`,
+        );
+      }
+    }
+
     const cjkPrice = takeCjkPrice(rest);
     if (cjkPrice) {
       Object.assign(patch, cjkPrice.patch);

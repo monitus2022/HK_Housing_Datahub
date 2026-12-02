@@ -119,8 +119,9 @@ tables; `make gazetteer-check` fails when the artifact drifts.
 
 `src/lib/lexicon.ts` parses one sentence into one query spec
 (`2 bedroom flat in TKO`, `3 room under 6m in Sha Tin`, `cheapest 2 bed in Kwun
-Tong`, `near the island line`, `school net 41`). Chinese works too: `兩房 in
-大埔`, `600萬以下`, `最平`, `港島綫`, `40校網`, `500至700呎`. Chinese is typed
+Tong`, `near the island line`, `school net 41`, `under 15k per sq ft`). Chinese
+works too: `兩房 in 大埔`, `600萬以下`, `最平`, `港島綫`, `40校網`,
+`500至700呎`, `每呎一萬五以下`. Chinese is typed
 without spaces, so `大埔兩房600萬以下` is segmented and parsed like the spaced
 form; words the segmenter does not know are reported as unrecognised. 平方米 is the same
 dimension in another unit, so `50至70平方米` converts to 538–753 ft² instead of
@@ -159,7 +160,14 @@ silently narrow the new one — and the result area always discloses what happen
 
 - A rent budget is **not** a sale price. `租金2萬以下` and `rent under 20k`
   disclose `Rental (rent data is not filterable)` and apply no price, because the
-  filters are sale-only and a 20,000 ceiling would silently return nothing.
+  filters are sale-only and a 20,000 ceiling would silently return nothing. The
+  same applies to `租約2萬以下`; a million-plus `租約 600萬以下` stays a sale price.
+- A **per-ft² rate** is not a sale price: `under 15k per sq ft`, `below $15,000
+  psf` and `每呎一萬五以下` set the net-ft price filter, never `maxPrice`. The
+  rate is matched before the absolute-price rule, so `15k` cannot become a sale
+  ceiling. A bare rate (`15k per sq ft`) is disclosed without a direction, and
+  `每平方米` / `per sq m` is disclosed as unsupported rather than converting the
+  unit silently.
 - `港島` resolves to Hong Kong Island, alongside the full `香港島`; `港島西` is
   still the district.
 
@@ -181,8 +189,8 @@ VITE_FEATURE_NL_SEARCH=true npm run build
 Cloudflare Pages sets the variable per environment. With the flag off the form
 and the parser are tree-shaken out of the bundle, but `gazetteer.json` is still
 imported for its module-level index. With the flag on the feature adds about
-23.88 kB raw / 8.11 kB gzipped over the flag-off build (420.28 kB / 123.89 kB off,
-444.16 kB / 132.00 kB on, measured at head). The flag is a build-time rollout switch, not a
+29.14 kB raw / 9.25 kB gzipped over the flag-off build (420.28 kB / 123.89 kB off,
+449.42 kB / 133.14 kB on, measured at head). The flag is a build-time rollout switch, not a
 code-splitting boundary.
 
 An estate name in the sentence is applied as the `q` text query, which is a
