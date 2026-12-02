@@ -44,8 +44,8 @@ snapshot in the `hk-housing-datahub` bucket. It superseded
 `20261113T204107Z-77431c` (schema 8) as the pointer on 2026-12-02. The source
 data is unchanged (transactions through 2026-11-08, rentals through 2026-11-10,
 market data through 2026-09-30, 9,750 estates) and the snapshot adds
-`unit_recent.json.gz` (~3.5 MB gzipped, 84,798 flats with reference prices and
-similar-sale counts). The 13 uploads (12 build files plus the short-cache
+`unit_recent.json.gz` (~3.5 MB gzipped; 84,798 flats, 83,304 with a reference
+price). The 13 uploads (12 build files plus the short-cache
 pointer) total ~8.7 MB:
 `catalog.json` (~40 KB, 7 datasets / 28 tables, including `unit_recent` and
 `wiki_title` for 824 estates), `rvd_benchmarks.json.gz` (~98 KB),
@@ -253,7 +253,7 @@ missing-file message and its wiki badges stay non-links; older schema-3/2
 snapshots without `estate_monthly` still work, with a section-level message for
 missing history.
 
-The schema-9 snapshot is published, so the unit-grain frontend can be promoted.
+The schema-9 snapshot was published before the unit-grain frontend was promoted.
 Publish order still matters for future rebuilds: a frontend that asks for
 `unit_recent` against a schema-8 pointer shows the Units missing-file state
 until the publish lands. The rest of the app is unaffected.
@@ -292,5 +292,5 @@ dashboard no longer needs it.
 
 `CloudUploadOrchestrator.upload_files_from_data_folder()` now raises unless
 constructed with `allow_raw_upload=True`. It used to upload the entire `data/`
-tree, including the ~320 MB SQLite database and Chroma store. Use
+tree, including the ~518 MB SQLite database and Chroma store. Use
 `scripts/publish_dashboard.py` instead.

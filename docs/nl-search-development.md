@@ -1,8 +1,8 @@
 # Natural-language search — lexicon and model development
 
 How the single-line search (P3) decides what a sentence means across the estate
-directory and the unit search, how flat size is judged, and how the reference
-model (P4/P5) will be built and gated.
+directory and the unit search, how flat size is judged, and how the distilled
+teacher/student model (P4/P5) will be built and gated.
 
 Epic: [#145](https://github.com/monitus2022/HK_Housing_Datahub/issues/145).
 This document is the repository-side record; the issue carries the discussion.

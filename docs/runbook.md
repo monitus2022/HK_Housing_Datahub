@@ -298,6 +298,7 @@ mart_estate_summary       one row per estate
 mart_district_monthly     district x month
 mart_estate_monthly       estate x month (full sale history + ~3y rent, ~245k rows)
 mart_transaction_recent   last 24 months
+mart_unit_recent          one row per unit sold in the last 24 months, with an optional reference price
 mart_coverage             one row per estate
 mart_district_price_bands district x month p25/median/p75 for sale and rent
 mart_segment_summary      trailing-12-month medians by segment
@@ -400,7 +401,12 @@ overview.json
 estate_summary.json.gz
 district_monthly.json.gz
 transaction_recent.json.gz
+unit_recent.json.gz
 estate_monthly.json.gz
+district_price_bands.json.gz
+segment_summary.json
+rvd_benchmarks.json.gz
+catalog.json
 coverage.json.gz
 ```
 
