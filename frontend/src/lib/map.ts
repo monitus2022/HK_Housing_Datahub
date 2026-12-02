@@ -17,11 +17,11 @@ export interface PriceBucket {
  * fallback; see `mapPrice`.
  */
 export const PRICE_BUCKETS: PriceBucket[] = [
-  { id: "under-8k", label: "< 8,000", color: "#bfe3dc", max: 8000 },
-  { id: "8k-12k", label: "8,000 – 12,000", color: "#7cc5b8", min: 8000, max: 12000 },
-  { id: "12k-16k", label: "12,000 – 16,000", color: "#3ea394", min: 12000, max: 16000 },
-  { id: "16k-24k", label: "16,000 – 24,000", color: "#1b7d70", min: 16000, max: 24000 },
-  { id: "24k-plus", label: "≥ 24,000", color: "#0b5b54", min: 24000 },
+  { id: "under-8k", label: "< 8,000", color: "#93b4ee", max: 8000 },
+  { id: "8k-12k", label: "8,000 – 12,000", color: "#6d96e4", min: 8000, max: 12000 },
+  { id: "12k-16k", label: "12,000 – 16,000", color: "#4775d1", min: 12000, max: 16000 },
+  { id: "16k-24k", label: "16,000 – 24,000", color: "#2a55b0", min: 16000, max: 24000 },
+  { id: "24k-plus", label: "≥ 24,000", color: "#17357f", min: 24000 },
 ];
 
 export const NO_PRICE_BUCKET: PriceBucket = {

@@ -7,8 +7,8 @@ an immutable versioned snapshot and explored through a static React dashboard.
 **[Live demo →](https://hk-housing.monitus.org)**
 
 [![CI](https://github.com/monitus2022/HK_Housing_Datahub/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/monitus2022/HK_Housing_Datahub/actions/workflows/ci-cd.yml)
-[![Snapshot](https://img.shields.io/badge/snapshot-schema%208-0b5b54)](https://hk-housing-datahub.monitus.org/dashboard/manifest.json)
-[![Tests](https://img.shields.io/badge/tests-offline-0b5b54)](#checks)
+[![Snapshot](https://img.shields.io/badge/snapshot-schema%208-1e40af)](https://hk-housing-datahub.monitus.org/dashboard/manifest.json)
+[![Tests](https://img.shields.io/badge/tests-offline-1e40af)](#checks)
 [![Docs](https://img.shields.io/badge/docs-4b5563)](docs/architecture.md)
 
 ![Market overview: KPI strip, sale-versus-rent pulse, and snapshot coverage](docs/assets/overview.png)
