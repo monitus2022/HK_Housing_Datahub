@@ -1352,17 +1352,25 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
   // looking like a real filter, so the amount is disclosed and never applied.
   // Segmentation leaves unknown Chinese prefixes glued to the marker
   // (`每月租金`, `房租`, `我想租金`), so a CJK marker needs no leading boundary;
-  // it keeps a trailing one so `租約` and `租金回報` are not matched as budgets.
+  // it keeps a trailing one so `租金回報` is not matched. `租約` is excluded
+  // from the marker regex and handled by the magnitude probe below.
   // English markers stay token-bound so `rent` cannot match inside a word.
+  const TENANCY_AMOUNT =
+    "(?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬万]+) ?(?:萬|万|億|亿)?";
   // `租約2萬以下` is a tenancy budget, but `租約 600萬以下` is a sale under
   // a tenancy. The magnitude separates them: monthly rents are below 1M.
   const tenancy = new RegExp(
-    `租約 ?(?:約|大約|大概)? ?((?:\\d+(?:dot\\d+)?|[零〇一二兩两三四五六七八九十百千萬万]+) ?(?:萬|万|億|亿)?) ?(?:以下|或以下|以內|以内|樓下|楼下|以上|或以上|起)?(?= |$)`,
+    `租約 ?(?:約|大約|大概)? ?(${TENANCY_AMOUNT}) ?(?:(?:至|到) ?(${TENANCY_AMOUNT}))? ?(?:以下|或以下|以內|以内|樓下|楼下|以上|或以上|起)?(?= |$)`,
   );
   const tenancyMatch = rest.match(tenancy);
   const tenancyValue = tenancyMatch ? rateValue(tenancyMatch[1]) : null;
+  const tenancyHigh =
+    tenancyMatch && tenancyMatch[2] ? rateValue(tenancyMatch[2]) : tenancyValue;
   const tenancyRent =
-    tenancyValue !== null && tenancyValue > 0 && tenancyValue < 1_000_000
+    tenancyValue !== null &&
+    tenancyValue > 0 &&
+    tenancyHigh !== null &&
+    tenancyHigh < 1_000_000
       ? consume(rest, tenancy)
       : null;
 

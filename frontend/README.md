@@ -189,8 +189,8 @@ VITE_FEATURE_NL_SEARCH=true npm run build
 Cloudflare Pages sets the variable per environment. With the flag off the form
 and the parser are tree-shaken out of the bundle, but `gazetteer.json` is still
 imported for its module-level index. With the flag on the feature adds about
-29.07 kB raw / 9.22 kB gzipped over the flag-off build (420.28 kB / 123.89 kB off,
-449.35 kB / 133.11 kB on, measured at head). The flag is a build-time rollout switch, not a
+29.14 kB raw / 9.25 kB gzipped over the flag-off build (420.28 kB / 123.89 kB off,
+449.42 kB / 133.14 kB on, measured at head). The flag is a build-time rollout switch, not a
 code-splitting boundary.
 
 An estate name in the sentence is applied as the `q` text query, which is a

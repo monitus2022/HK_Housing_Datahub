@@ -90,12 +90,26 @@ describe("rent is not a sale price", () => {
   });
 
   it("reads 租約 with a sub-million amount as a tenancy budget", () => {
-    for (const text of ["租約2萬以下 沙田", "租約 15000 沙田"]) {
+    for (const text of [
+      "租約2萬以下 沙田",
+      "租約 15000 沙田",
+      "租約2萬至3萬 沙田",
+      "租約2萬到3萬 沙田",
+    ]) {
       const spec = applied(parseQuery(text));
       expect(spec.filters.minPrice).toBe("");
       expect(spec.filters.maxPrice).toBe("");
       expect(spec.ignored).toContain("Rental (rent data is not filterable)");
     }
+  });
+
+  it("leaves 租約 without an amount as unrecognised", () => {
+    const spec = applied(parseQuery("租約 沙田"));
+    expect(spec.filters.minPrice).toBe("");
+    expect(spec.filters.maxPrice).toBe("");
+    expect(spec.filters.subregionId).toBe("3017");
+    expect(spec.unrecognised).toContain("租約");
+    expect(spec.ignored).toEqual([]);
   });
 
   it("does not mistake a lease word for a budget", () => {
