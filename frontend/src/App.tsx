@@ -6,11 +6,17 @@ import { EstateSearch } from "./components/EstateSearch";
 import { EstateDetail } from "./components/EstateDetail";
 import { DistrictTrends } from "./components/DistrictTrends";
 import { EstateMap } from "./components/EstateMap";
-import { RecentTransactions } from "./components/RecentTransactions";
+import { UnitsSearch, type UnitSeed } from "./components/UnitsSearch";
 import { DataCatalogView } from "./components/DataCatalog";
 import { MarketOverview } from "./components/MarketOverview";
 import { HousingMark } from "./components/HousingMark";
-import { estateIdFromSearch, withEstateParam } from "./lib/urlState";
+import {
+  estateIdFromSearch,
+  searchViewFromSearch,
+  withEstateParam,
+  withViewParam,
+  type ViewParam,
+} from "./lib/urlState";
 import {
   DEFAULT_SEARCH_STATE,
   searchStateToSearch,
@@ -21,24 +27,57 @@ import { scopeForDistrict } from "./lib/geo";
 type View =
   | "overview"
   | "search"
+  | "units"
   | "trends"
   | "map"
-  | "transactions"
   | "catalogue";
 
 const VIEWS: { id: View; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "search", label: "Estates" },
+  { id: "units", label: "Units" },
   { id: "trends", label: "Trends" },
   { id: "map", label: "Map" },
-  { id: "transactions", label: "Transactions" },
   { id: "catalogue", label: "Catalogue" },
 ];
+
+/** View ids differ from URL values only for Estates ("search"). */
+const VIEW_PARAMS: Record<View, ViewParam> = {
+  overview: "overview",
+  search: "estates",
+  units: "units",
+  trends: "trends",
+  map: "map",
+  catalogue: "catalogue",
+};
+
+const VIEWS_BY_PARAM: Record<ViewParam, View> = {
+  overview: "overview",
+  estates: "search",
+  units: "units",
+  trends: "trends",
+  map: "map",
+  catalogue: "catalogue",
+};
+
+function viewFromParam(param: ViewParam): View {
+  return VIEWS_BY_PARAM[param];
+}
 
 export default function App() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [selected, setSelected] = useState<EstateSummary | null>(null);
-  const [view, setView] = useState<View>("overview");
+  const initialView = useRef(searchViewFromSearch(window.location.search));
+  const [view, setView] = useState<View>(() =>
+    initialView.current
+      ? viewFromParam(initialView.current.view)
+      : "overview",
+  );
+  const [unitSeed, setUnitSeed] = useState<UnitSeed | null>(null);
+  const [legacyUnitLink, setLegacyUnitLink] = useState(
+    initialView.current?.legacy ?? false,
+  );
+  const unitSeedNonce = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadToken, setReloadToken] = useState(0);
@@ -54,12 +93,45 @@ export default function App() {
     estateIdFromSearch(window.location.search),
   );
   const closeDetail = useCallback(() => setSelected(null), []);
-  const openTrends = useCallback((districtId: string) => {
-    setTrendFocus((current) => ({
-      districtId,
-      nonce: current.nonce + 1,
-    }));
-    setView("trends");
+  const changeView = useCallback((next: View) => {
+    setView(next);
+    const nextSearch = withViewParam(
+      window.location.search,
+      VIEW_PARAMS[next],
+    );
+    window.history.replaceState(
+      {},
+      "",
+      `${window.location.pathname}${nextSearch}`,
+    );
+  }, []);
+  const openTrends = useCallback(
+    (districtId: string) => {
+      setTrendFocus((current) => ({
+        districtId,
+        nonce: current.nonce + 1,
+      }));
+      changeView("trends");
+    },
+    [changeView],
+  );
+
+  // A view inferred from unit params, or from a deep link, is written back so a
+  // reload lands on the same tab.
+  useEffect(() => {
+    if (!initialView.current) return;
+    // The notice explains this load only; returning to Units later is normal.
+    setLegacyUnitLink(false);
+    const next = withViewParam(
+      window.location.search,
+      initialView.current.view,
+    );
+    if (next === window.location.search) return;
+    window.history.replaceState(
+      {},
+      "",
+      `${window.location.pathname}${next}`,
+    );
   }, []);
 
   const showOnMap = useCallback((estate: EstateSummary) => {
@@ -68,8 +140,8 @@ export default function App() {
       nonce: (current?.nonce ?? 0) + 1,
     }));
     setSelected(null);
-    setView("map");
-  }, []);
+    changeView("map");
+  }, [changeView]);
 
   useEffect(() => {
     if (view !== "map" || !mapFocus) return;
@@ -103,8 +175,8 @@ export default function App() {
       `${window.location.pathname}${next}`,
     );
     setSelected(null);
-    setView("search");
-  }, []);
+    changeView("search");
+  }, [changeView]);
 
   useEffect(() => {
     const estateId = initialEstateId.current;
@@ -112,7 +184,7 @@ export default function App() {
     initialEstateId.current = null;
     const match = data.estates.find((estate) => estate.estate_id === estateId);
     if (match) {
-      setView("search");
+      changeView("search");
       setSelected(match);
     } else {
       window.history.replaceState(
@@ -124,7 +196,7 @@ export default function App() {
         )}`,
       );
     }
-  }, [data]);
+  }, [data, changeView]);
 
   useEffect(() => {
     // Do not strip an initial deep link before the snapshot has loaded.
@@ -143,6 +215,8 @@ export default function App() {
 
   useEffect(() => {
     const handlePop = () => {
+      const parsed = searchViewFromSearch(window.location.search);
+      if (parsed) setView(viewFromParam(parsed.view));
       const estateId = estateIdFromSearch(window.location.search);
       if (!estateId) {
         setSelected(null);
@@ -194,8 +268,8 @@ export default function App() {
           </div>
           <p className="hero-lede">
             A static view of Hong Kong housing data. Start with the market
-            overview, then search estates, compare trends, explore the map, and
-            browse recent transactions.
+            overview, then browse the estate directory, search sold flats,
+            compare trends, and explore the map.
           </p>
           {data ? (
             <p className="hero-meta">
@@ -257,7 +331,7 @@ export default function App() {
                 if (nextIndex === null) return;
                 event.preventDefault();
                 const next = VIEWS[nextIndex];
-                setView(next.id);
+                changeView(next.id);
                 document.getElementById(`tab-${next.id}`)?.focus();
               }}
             >
@@ -271,7 +345,7 @@ export default function App() {
                   aria-controls="view-panel"
                   tabIndex={view === item.id ? 0 : -1}
                   className={`view-tab ${view === item.id ? "view-tab-active" : ""}`}
-                  onClick={() => setView(item.id)}
+                  onClick={() => changeView(item.id)}
                 >
                   {item.label}
                 </button>
@@ -295,6 +369,16 @@ export default function App() {
                 <EstateSearch
                   estates={data.estates}
                   onSelect={setSelected}
+                  onOpenUnits={(spec, text, parse) => {
+                    unitSeedNonce.current += 1;
+                    setUnitSeed({
+                      spec,
+                      text,
+                      parse,
+                      nonce: unitSeedNonce.current,
+                    });
+                    changeView("units");
+                  }}
                 />
               ) : null}
               {view === "trends" ? (
@@ -311,11 +395,14 @@ export default function App() {
                   onOpenEstates={openEstatesForDistrict}
                 />
               ) : null}
-              {view === "transactions" ? (
-                <RecentTransactions
+              {view === "units" ? (
+                <UnitsSearch
                   manifest={data.manifest}
                   estates={data.estates}
                   onSelectEstate={setSelected}
+                  seed={unitSeed}
+                  onSeedConsumed={() => setUnitSeed(null)}
+                  legacyNotice={legacyUnitLink}
                 />
               ) : null}
               {view === "catalogue" ? (
