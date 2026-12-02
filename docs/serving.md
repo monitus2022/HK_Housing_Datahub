@@ -250,6 +250,10 @@ pointer also serves no catalogue, so the Catalogue view shows a missing-file
 message and its wiki badges stay non-links; older schema-3/2 snapshots without
 `estate_monthly` still work, with a section-level message for missing history.
 
+When deploying the unit-grain UI, publish the schema-9 snapshot first: a frontend
+that asks for `unit_recent` against a schema-8 pointer shows the Units
+missing-file state until the publish lands. The rest of the app is unaffected.
+
 ## Data catalogue export
 
 `catalog.json` is a static snapshot of `metadata/catalog.yml` merged with live

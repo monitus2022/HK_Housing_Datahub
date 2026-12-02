@@ -7,6 +7,7 @@ import type {
   EstateSummary,
   Manifest,
   RecentTransaction,
+  UnitSummary,
   RvdBenchmarks,
   SegmentSummary,
 } from "../types";
@@ -143,7 +144,14 @@ export async function loadEstateMonthly(
   return fetchVersionedJson<EstateMonthlyHistory>(manifest, "estate_monthly");
 }
 
-/** Recent transactions. Loaded on demand by the transactions view. */
+/** Unit-grain rows with reference prices. Loaded by the Units view. */
+export async function loadUnitSummaries(
+  manifest: Manifest,
+): Promise<UnitSummary[]> {
+  return fetchVersionedJson<UnitSummary[]>(manifest, "unit_recent");
+}
+
+/** Recent transactions. Loaded on demand by estate detail/history. */
 export async function loadRecentTransactions(
   manifest: Manifest,
 ): Promise<RecentTransaction[]> {

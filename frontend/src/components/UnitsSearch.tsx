@@ -1,21 +1,21 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import type { EstateSummary, Manifest, RecentTransaction } from "../types";
-import { loadRecentTransactions } from "../lib/dashboard";
+import type { EstateSummary, Manifest, UnitSummary } from "../types";
+import { loadUnitSummaries } from "../lib/dashboard";
 import { listDistricts, paginate } from "../lib/estates";
 import {
-  activeTransactionFilterCount,
+  activeUnitFilterCount,
   EMPTY_FILTERS,
-  filterTransactions,
+  filterUnits,
   SORT_OPTIONS,
-  sortTransactions,
-  specToTransactionFilters,
-  summarizeTransactions,
-  transactionStateFromParams,
-  transactionStateToSearch,
+  sortUnits,
+  specToUnitFilters,
+  summarizeUnits,
+  unitStateFromParams,
+  unitStateToSearch,
   type SortDirection,
-  type TransactionFilters,
-  type TransactionSortKey,
-} from "../lib/transactions";
+  type UnitFilters,
+  type UnitSortKey,
+} from "../lib/units";
 import {
   hintSpec,
   parseQuery,
@@ -58,6 +58,19 @@ interface Props {
   onLegacyNoticeConsumed: () => void;
 }
 
+const BASIS_LABELS: Record<string, string> = {
+  estate_bedroom_band: "estate · bedroom · size",
+  estate_band: "estate · size",
+  district_bedroom_band: "district · bedroom · size",
+  district_band: "district · size",
+  subregion_band: "subregion · size",
+};
+
+function basisLabel(basis: string | null): string {
+  if (!basis) return "";
+  return BASIS_LABELS[basis] ?? basis.replace(/_/g, " ");
+}
+
 function rangeLabel(
   minimum: string,
   maximum: string,
@@ -80,15 +93,15 @@ export function UnitsSearch({
   onLegacyNoticeConsumed,
 }: Props) {
   const initial = useMemo(
-    () => transactionStateFromParams(window.location.search),
+    () => unitStateFromParams(window.location.search),
     [],
   );
-  const [rows, setRows] = useState<RecentTransaction[] | null>(null);
+  const [rows, setRows] = useState<UnitSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadToken, setReloadToken] = useState(0);
-  const [filters, setFilters] = useState<TransactionFilters>(initial.filters);
-  const [sortKey, setSortKey] = useState<TransactionSortKey>(initial.sortKey);
+  const [filters, setFilters] = useState<UnitFilters>(initial.filters);
+  const [sortKey, setSortKey] = useState<UnitSortKey>(initial.sortKey);
   const [sortDirection, setSortDirection] = useState<SortDirection>(
     initial.direction,
   );
@@ -105,14 +118,14 @@ export function UnitsSearch({
   }, []);
 
   const deferredQuery = useDeferredValue(filters.query);
-  const filterCount = activeTransactionFilterCount(filters);
+  const filterCount = activeUnitFilterCount(filters);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
 
-    loadRecentTransactions(manifest)
+    loadUnitSummaries(manifest)
       .then((data) => {
         if (!cancelled) setRows(data);
       })
@@ -121,7 +134,7 @@ export function UnitsSearch({
           setError(
             loadError instanceof Error
               ? loadError.message
-              : "Could not load recent transactions.",
+              : "Could not load unit rows.",
           );
         }
       })
@@ -141,7 +154,7 @@ export function UnitsSearch({
     return lookup;
   }, [estates]);
 
-  const activeFilters = useMemo<TransactionFilters>(
+  const activeFilters = useMemo<UnitFilters>(
     () => ({ ...filters, query: deferredQuery }),
     [filters, deferredQuery],
   );
@@ -149,27 +162,27 @@ export function UnitsSearch({
   const filtered = useMemo(
     () =>
       rows
-        ? filterTransactions(rows, activeFilters, estateById)
+        ? filterUnits(rows, activeFilters, estateById)
         : [],
     [rows, activeFilters, estateById],
   );
   const sorted = useMemo(
-    () => sortTransactions(filtered, sortKey, sortDirection),
+    () => sortUnits(filtered, sortKey, sortDirection),
     [filtered, sortKey, sortDirection],
   );
   const pageData = useMemo(
     () => paginate(sorted, page, PAGE_SIZE),
     [sorted, page],
   );
-  const summary = useMemo(() => summarizeTransactions(filtered), [filtered]);
+  const summary = useMemo(() => summarizeUnits(filtered), [filtered]);
 
   const dateBounds = useMemo(() => {
     if (!rows || rows.length === 0) return { min: "", max: "" };
-    let min = rows[0].tx_date;
-    let max = rows[0].tx_date;
+    let min = rows[0].last_tx_date;
+    let max = rows[0].last_tx_date;
     for (const row of rows) {
-      if (row.tx_date < min) min = row.tx_date;
-      if (row.tx_date > max) max = row.tx_date;
+      if (row.last_tx_date < min) min = row.last_tx_date;
+      if (row.last_tx_date > max) max = row.last_tx_date;
     }
     return { min, max };
   }, [rows]);
@@ -179,7 +192,7 @@ export function UnitsSearch({
   }, [filters, sortKey, sortDirection, deferredQuery]);
 
   useEffect(() => {
-    const next = transactionStateToSearch(
+    const next = unitStateToSearch(
       { filters, sortKey, direction: sortDirection },
       window.location.search,
     );
@@ -194,7 +207,7 @@ export function UnitsSearch({
 
   useEffect(() => {
     const handlePop = () => {
-      const next = transactionStateFromParams(window.location.search);
+      const next = unitStateFromParams(window.location.search);
       setNlParse(null);
       setFilters(next.filters);
       setSortKey(next.sortKey);
@@ -205,7 +218,7 @@ export function UnitsSearch({
   }, []);
 
   const applySpec = (spec: NlSpec, parse: NlParse) => {
-    const { state, notes } = specToTransactionFilters(spec);
+    const { state, notes } = specToUnitFilters(spec);
     // A new sentence supersedes the legacy-link explanation.
     setNotice(false);
     setFilters(state.filters);
@@ -232,7 +245,7 @@ export function UnitsSearch({
     onSeedConsumed();
   }, [seed]);
 
-  const updateFilters = (patch: Partial<TransactionFilters>) => {
+  const updateFilters = (patch: Partial<UnitFilters>) => {
     setNlParse(null);
     setNotice(false);
     setFilters((current) => ({ ...current, ...patch }));
@@ -242,7 +255,7 @@ export function UnitsSearch({
     setNlParse(null);
     setNotice(false);
     setFilters(EMPTY_FILTERS);
-    setSortKey("date");
+    setSortKey("last_tx_date");
     setSortDirection("desc");
   };
 
@@ -293,7 +306,7 @@ export function UnitsSearch({
     const from = filters.from ? formatDate(filters.from) : "any";
     const to = filters.to ? formatDate(filters.to) : "any";
     chips.push({
-      label: `Sold ${from} – ${to}`,
+      label: `Last sold ${from} – ${to}`,
       clear: () => updateFilters({ from: "", to: "" }),
     });
   }
@@ -305,7 +318,7 @@ export function UnitsSearch({
   }
   if (filters.minPrice || filters.maxPrice) {
     chips.push({
-      label: `Sold price ${rangeLabel(
+      label: `Reference price ${rangeLabel(
         filters.minPrice,
         filters.maxPrice,
         formatCompactHkd,
@@ -325,7 +338,7 @@ export function UnitsSearch({
   }
   if (filters.minNetFtPrice || filters.maxNetFtPrice) {
     chips.push({
-      label: `Sold net ft ${rangeLabel(
+      label: `Reference net ft ${rangeLabel(
         filters.minNetFtPrice,
         filters.maxNetFtPrice,
         formatCompactHkd,
@@ -359,13 +372,15 @@ export function UnitsSearch({
           <p className="eyebrow">Units</p>
           <h2>Unit search</h2>
           <p className="muted">
-            Sold flats in the last 24 months relative to the snapshot's latest
-            sale. These are transactions, not listings: a price is what that
-            flat sold for, not an asking price, and a flat shown here is not
-            implied to be available.
+            Each row is one flat with a sale in the last 24 months — not one
+            sale event, and not a listing. The reference price is a
+            comparable-based estimate for that flat's type and area — not an
+            asking price and not a valuation. The row also shows what that
+            flat last sold for; a flat shown here is not implied to be
+            available.
           </p>
         </div>
-        <p className="result-count">{formatNumber(sorted.length)} sales</p>
+        <p className="result-count">{formatNumber(sorted.length)} units</p>
       </div>
 
       {notice ? (
@@ -382,26 +397,26 @@ export function UnitsSearch({
           onSubmit={() => submitNl(nlText)}
           parse={nlParse}
           onHint={applyHint}
-          targetNote="Applied to Units — sold transactions, not listings."
+          targetNote="Applied to Units — reference prices are comparable estimates, not listings."
           placeholder="e.g. 2 bedroom under 6m in Sha Tin"
         />
       ) : null}
 
-      {loading ? <InlineLoading label="Loading recent sales…" /> : null}
+      {loading ? <InlineLoading label="Loading units…" /> : null}
 
       {error && !loading ? (
         <InlineError
-          title="Recent sales are unavailable"
+          title="Units are unavailable"
           message={error}
           onRetry={() => setReloadToken((value) => value + 1)}
         />
       ) : null}
 
       {rows && !loading && !error && rows.length === 0 ? (
-        <EmptyNotice title="This snapshot has no recent sales">
+        <EmptyNotice title="This snapshot has no unit rows">
           <p>
-            The snapshot does not include any transaction rows, so there is
-            nothing to filter. Rebuild the snapshot from the analytics marts.
+            The snapshot has no unit-grain rows, so there is nothing to filter.
+            Rebuild the snapshot from the analytics marts.
           </p>
         </EmptyNotice>
       ) : null}
@@ -485,7 +500,7 @@ export function UnitsSearch({
                 </select>
               </label>
               <label className="field">
-                <span>Min sold price (HKD)</span>
+                <span>Min reference price (HKD)</span>
                 <input
                   type="number"
                   min="0"
@@ -497,7 +512,7 @@ export function UnitsSearch({
                 />
               </label>
               <label className="field">
-                <span>Max sold price (HKD)</span>
+                <span>Max reference price (HKD)</span>
                 <input
                   type="number"
                   min="0"
@@ -533,7 +548,7 @@ export function UnitsSearch({
                 />
               </label>
               <label className="field">
-                <span>Min sold net ft price</span>
+                <span>Min reference net ft price</span>
                 <input
                   type="number"
                   min="0"
@@ -545,7 +560,7 @@ export function UnitsSearch({
                 />
               </label>
               <label className="field">
-                <span>Max sold net ft price</span>
+                <span>Max reference net ft price</span>
                 <input
                   type="number"
                   min="0"
@@ -558,8 +573,9 @@ export function UnitsSearch({
               </label>
             </div>
             <p className="muted filter-hint">
-              About 15% of recent sale rows have no bedroom value; a bedroom
-              filter excludes those rows rather than treating them as a match.
+              About 15% of rows lack a bedroom value and about 2% lack a usable
+              area, so a bedroom or price filter excludes them rather than
+              treating them as a match.
             </p>
           </details>
 
@@ -590,31 +606,32 @@ export function UnitsSearch({
               <p className="stat-label">Matching</p>
               <p className="stat-value">{formatNumber(summary.count)}</p>
               <p className="stat-note">
-                {formatNumber(summary.districts)} districts
+                {formatNumber(summary.districts)} districts · median last sold{" "}
+                {formatHkd(summary.medianLastPrice)}
               </p>
             </div>
             <div className="stat-tile">
-              <p className="stat-label">Median sold price</p>
+              <p className="stat-label">Median reference price</p>
               <p className="stat-value stat-value-small">
-                {formatHkd(summary.medianPrice)}
+                {formatHkd(summary.medianReferencePrice)}
               </p>
-              <p className="stat-note">Middle sale price of matching rows</p>
+              <p className="stat-note">Comparable estimate, matching rows</p>
             </div>
             <div className="stat-tile">
-              <p className="stat-label">Median sold net ft price</p>
+              <p className="stat-label">Median reference net ft price</p>
               <p className="stat-value">
-                {formatHkd(summary.medianNetFtPrice)}
+                {formatHkd(summary.medianReferenceNetFtPrice)}
               </p>
-              <p className="stat-note">Per square foot, matching rows</p>
+              <p className="stat-note">Comparable estimate per square foot</p>
             </div>
             <div className="stat-tile">
               <p className="stat-label">Sort</p>
               <div className="sort-inline">
                 <select
-                  aria-label="Sort sales"
+                  aria-label="Sort units"
                   value={sortKey}
                   onChange={(event) =>
-                    setSortKey(event.target.value as TransactionSortKey)
+                    setSortKey(event.target.value as UnitSortKey)
                   }
                 >
                   {SORT_OPTIONS.map((option) => (
@@ -639,7 +656,7 @@ export function UnitsSearch({
           </div>
 
           {sorted.length === 0 ? (
-            <EmptyNotice title="No sales match these filters">
+            <EmptyNotice title="No units match these filters">
               <button
                 type="button"
                 className="button button-quiet"
@@ -654,14 +671,62 @@ export function UnitsSearch({
                 <table className="estate-table">
                   <thead>
                     <tr>
-                      <th scope="col">Sale date</th>
                       <th scope="col">Estate</th>
                       <th scope="col">District</th>
                       <th scope="col" className="numeric">
-                        Sold price
+                        <span className="th-with-help">
+                          Reference price
+                          <span
+                            className="info-tip"
+                            tabIndex={0}
+                            role="note"
+                            aria-describedby="reference-price-help"
+                          >
+                            <span aria-hidden="true">?</span>
+                            <span
+                              className="info-tip-text"
+                              role="tooltip"
+                              id="reference-price-help"
+                            >
+                              Reference price = median net-ft price of
+                              similar sales in the last 24 months × this
+                              unit&apos;s net area. Comparables use the most
+                              specific segment with at least 5 sales (estate +
+                              bedroom + area band, then wider), shown in the
+                              Similar sales column. It is an estimate, not an asking
+                              price or valuation; the last sale is shown
+                              separately.
+                            </span>
+                          </span>
+                        </span>
+                      </th>
+                      <th scope="col">
+                        <span className="th-with-help">
+                          Similar sales
+                          <span
+                            className="info-tip"
+                            tabIndex={0}
+                            role="note"
+                            aria-describedby="similar-sales-help"
+                          >
+                            <span aria-hidden="true">?</span>
+                            <span
+                              className="info-tip-text"
+                              role="tooltip"
+                              id="similar-sales-help"
+                            >
+                              Number of similar sales used to estimate the
+                              reference price. The basis is the most specific
+                              segment with at least 5 sales: estate + bedrooms +
+                              size band, then estate + size band, district +
+                              bedrooms + size band, district + size band, or
+                              subregion + size band.
+                            </span>
+                          </span>
+                        </span>
                       </th>
                       <th scope="col" className="numeric">
-                        Sold net ft price
+                        Last sold
                       </th>
                       <th scope="col" className="numeric">
                         Net area
@@ -674,9 +739,10 @@ export function UnitsSearch({
                   <tbody>
                     {pageData.items.map((row, index) => {
                       const estate = estateById.get(row.estate_id);
+                      const noArea = row.net_area === null || row.net_area <= 0;
                       return (
                         <tr
-                          key={`${row.tx_date}-${row.estate_id}-${(pageData.page - 1) * PAGE_SIZE + index}`}
+                          key={`${row.estate_id}-${row.last_tx_date}-${(pageData.page - 1) * PAGE_SIZE + index}`}
                           className={estate ? "estate-row" : ""}
                           tabIndex={estate ? 0 : undefined}
                           onClick={() => estate && onSelectEstate(estate)}
@@ -690,16 +756,49 @@ export function UnitsSearch({
                             }
                           }}
                         >
-                          <td>{formatDate(row.tx_date)}</td>
                           <td>
                             <span className="estate-name">
                               {row.estate_name_en}
                             </span>
                           </td>
                           <td>{row.district_name_en}</td>
-                          <td className="numeric">{formatHkd(row.price)}</td>
                           <td className="numeric">
-                            {formatHkd(row.net_ft_price)}
+                            {row.reference_price === null
+                              ? "—"
+                              : formatHkd(row.reference_price)}
+                          </td>
+                          <td
+                            title={
+                              row.reference_basis && row.comp_count !== null
+                                ? `Comparable basis: ${(row.reference_basis ?? "").replace(/_/g, " ")}${row.comp_from && row.comp_to ? ` (${formatDate(row.comp_from)} – ${formatDate(row.comp_to)})` : ""}`
+                                : noArea
+                                  ? "The unit has no usable net area, so the median cannot be scaled"
+                                  : "No similar sales in the segment"
+                            }
+                          >
+                            {row.comp_count === null
+                              ? noArea
+                                ? "No usable area"
+                                : "No estimate"
+                              : `${formatNumber(row.comp_count)} sales`}
+                            {row.comp_count !== null ? (
+                              <span className="cell-note">
+                                {basisLabel(row.reference_basis)}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td
+                            className="numeric"
+                            title={
+                              row.last_net_ft_price === null
+                                ? undefined
+                                : `${formatHkd(row.last_net_ft_price)}/ft² · ${formatNumber(row.sale_count_24m)} sale${row.sale_count_24m === 1 ? "" : "s"} in 24m`
+                            }
+                          >
+                            {formatHkd(row.last_price)}
+                            <span className="cell-note">
+                              {formatDate(row.last_tx_date)}
+                            </span>
                           </td>
                           <td className="numeric">
                             {row.net_area === null

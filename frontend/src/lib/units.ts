@@ -1,26 +1,26 @@
-import type { EstateSummary, RecentTransaction } from "../types";
+import type { EstateSummary, UnitSummary } from "../types";
 import { EMPTY_ESTATE_FILTERS, matchesFilters } from "./filters";
 import { scopeForDistrict } from "./geo";
 import type { NlSpec } from "./lexicon";
 
-export type TransactionSortKey =
-  | "date"
-  | "price"
-  | "net_ft_price"
+export type UnitSortKey =
+  | "last_tx_date"
+  | "reference_price"
+  | "last_price"
+  | "reference_net_ft_price"
   | "net_area"
   | "estate";
 
 export type SortDirection = "asc" | "desc";
 
 /**
- * Filters over sale rows.
+ * Filters over unit rows.
  *
- * These are the unit grain: bedrooms, price, net area and net-ft price are
- * properties of the flat or its sale, not of the estate. The estate-only
- * dimensions (MTR line, school net, building age) are kept here because the
- * parser can emit them; they are applied by joining the estate summary.
+ * `minPrice`/`maxPrice` and the net-ft range apply to the **reference** price,
+ * not the last sale. The last sale is shown alongside but is not the default
+ * budget basis: filtering by it would select flats that traded recently.
  */
-export interface TransactionFilters {
+export interface UnitFilters {
   query: string;
   regionId: string;
   subregionId: string;
@@ -39,7 +39,7 @@ export interface TransactionFilters {
   maxBuildingAge: string;
 }
 
-export const EMPTY_FILTERS: TransactionFilters = {
+export const EMPTY_FILTERS: UnitFilters = {
   query: "",
   regionId: "",
   subregionId: "",
@@ -58,24 +58,30 @@ export const EMPTY_FILTERS: TransactionFilters = {
   maxBuildingAge: "",
 };
 
-export const SORT_OPTIONS: {
-  value: TransactionSortKey;
-  label: string;
-}[] = [
-  { value: "date", label: "Sale date" },
-  { value: "price", label: "Sold price" },
-  { value: "net_ft_price", label: "Sold net ft price" },
+export const SORT_OPTIONS: { value: UnitSortKey; label: string }[] = [
+  { value: "last_tx_date", label: "Latest sale" },
+  { value: "reference_price", label: "Reference price" },
+  { value: "last_price", label: "Last sold price" },
+  { value: "reference_net_ft_price", label: "Reference net ft price" },
   { value: "net_area", label: "Net area" },
   { value: "estate", label: "Estate name" },
 ];
 
-const SORT_KEYS: TransactionSortKey[] = [
-  "date",
-  "price",
-  "net_ft_price",
+const SORT_KEYS: UnitSortKey[] = [
+  "last_tx_date",
+  "reference_price",
+  "last_price",
+  "reference_net_ft_price",
   "net_area",
   "estate",
 ];
+
+// Old links used the transaction sort keys; map them onto the unit grain.
+const LEGACY_SORTS: Record<string, UnitSortKey> = {
+  date: "last_tx_date",
+  price: "reference_price",
+  net_ft_price: "reference_net_ft_price",
+};
 
 function parseNumber(value: string): number | null {
   const trimmed = value.trim();
@@ -99,7 +105,7 @@ function withinRange(
   return true;
 }
 
-function matchesBedrooms(row: RecentTransaction, bedrooms: string): boolean {
+function matchesBedrooms(row: UnitSummary, bedrooms: string): boolean {
   if (!bedrooms) return true;
   // Unknown is not "no bedrooms": a bedroom filter excludes it, and the view
   // discloses the coverage rather than pretending a match.
@@ -108,11 +114,11 @@ function matchesBedrooms(row: RecentTransaction, bedrooms: string): boolean {
   return row.bedroom === Number(bedrooms);
 }
 
-export function filterTransactions(
-  rows: RecentTransaction[],
-  filters: TransactionFilters,
+export function filterUnits(
+  rows: UnitSummary[],
+  filters: UnitFilters,
   estateById?: Map<string, EstateSummary>,
-): RecentTransaction[] {
+): UnitSummary[] {
   const needle = filters.query.trim().toLowerCase();
 
   return rows.filter((row) => {
@@ -120,7 +126,7 @@ export function filterTransactions(
       return false;
     }
     if (filters.regionId || filters.subregionId) {
-      // Sale rows carry a district id, not a region; the geography model maps
+      // Unit rows carry a district id, not a region; the geography model maps
       // the district to its parents.
       const scope = scopeForDistrict(row.district_id);
       if (filters.regionId && scope?.regionId !== filters.regionId) return false;
@@ -128,21 +134,21 @@ export function filterTransactions(
         return false;
       }
     }
-    if (filters.from && row.tx_date < filters.from) {
+    if (filters.from && row.last_tx_date < filters.from) {
       return false;
     }
-    if (filters.to && row.tx_date > filters.to) {
+    if (filters.to && row.last_tx_date > filters.to) {
       return false;
     }
     if (!matchesBedrooms(row, filters.bedrooms)) {
       return false;
     }
-    if (!withinRange(row.price, filters.minPrice, filters.maxPrice)) {
+    if (!withinRange(row.reference_price, filters.minPrice, filters.maxPrice)) {
       return false;
     }
     if (
       !withinRange(
-        row.net_ft_price,
+        row.reference_net_ft_price,
         filters.minNetFtPrice,
         filters.maxNetFtPrice,
       )
@@ -167,8 +173,6 @@ export function filterTransactions(
       }
     }
     if (!needle) return true;
-    // Sale rows only carry English labels; join the loaded estate summary so a
-    // Chinese estate name from the parser (太古城) still finds its rows.
     const estate = estateById?.get(row.estate_id);
     return [
       row.estate_name_en,
@@ -196,29 +200,35 @@ function compareOptional(
   return factor * (left - right);
 }
 
-export function sortTransactions(
-  rows: RecentTransaction[],
-  key: TransactionSortKey,
+export function sortUnits(
+  rows: UnitSummary[],
+  key: UnitSortKey,
   direction: SortDirection,
-): RecentTransaction[] {
+): UnitSummary[] {
   const factor = direction === "asc" ? 1 : -1;
   return [...rows].sort((left, right) => {
     switch (key) {
-      case "price":
-        return compareOptional(left.price, right.price, factor);
-      case "net_ft_price":
-        return compareOptional(left.net_ft_price, right.net_ft_price, factor);
+      case "reference_price":
+        return compareOptional(left.reference_price, right.reference_price, factor);
+      case "last_price":
+        return compareOptional(left.last_price, right.last_price, factor);
+      case "reference_net_ft_price":
+        return compareOptional(
+          left.reference_net_ft_price,
+          right.reference_net_ft_price,
+          factor,
+        );
       case "net_area":
         return compareOptional(left.net_area, right.net_area, factor);
       case "estate":
         return (
           factor * left.estate_name_en.localeCompare(right.estate_name_en) ||
-          left.tx_date.localeCompare(right.tx_date)
+          left.last_tx_date.localeCompare(right.last_tx_date)
         );
-      case "date":
+      case "last_tx_date":
       default: {
         const byDate =
-          left.tx_date.localeCompare(right.tx_date) ||
+          left.last_tx_date.localeCompare(right.last_tx_date) ||
           left.estate_id.localeCompare(right.estate_id);
         return factor * byDate;
       }
@@ -226,12 +236,12 @@ export function sortTransactions(
   });
 }
 
-export interface TransactionSummary {
+export interface UnitSummaryStats {
   count: number;
-  totalPrice: number;
-  medianPrice: number | null;
-  medianNetFtPrice: number | null;
   districts: number;
+  medianReferencePrice: number | null;
+  medianReferenceNetFtPrice: number | null;
+  medianLastPrice: number | null;
 }
 
 function median(values: number[]): number | null {
@@ -243,51 +253,38 @@ function median(values: number[]): number | null {
     : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-export function summarizeTransactions(
-  rows: RecentTransaction[],
-): TransactionSummary {
-  if (rows.length === 0) {
-    return {
-      count: 0,
-      totalPrice: 0,
-      medianPrice: null,
-      medianNetFtPrice: null,
-      districts: 0,
-    };
-  }
-
-  let totalPrice = 0;
-  const prices: number[] = [];
-  const netFtPrices: number[] = [];
+export function summarizeUnits(rows: UnitSummary[]): UnitSummaryStats {
+  const referencePrices: number[] = [];
+  const referenceNetFt: number[] = [];
+  const lastPrices: number[] = [];
   const districts = new Set<string>();
 
   for (const row of rows) {
-    if (row.price !== null && Number.isFinite(row.price)) {
-      totalPrice += row.price;
-      if (row.price > 0) prices.push(row.price);
+    if (row.reference_price !== null && row.reference_price > 0) {
+      referencePrices.push(row.reference_price);
     }
     if (
-      row.net_ft_price !== null &&
-      Number.isFinite(row.net_ft_price) &&
-      row.net_ft_price > 0
+      row.reference_net_ft_price !== null &&
+      row.reference_net_ft_price > 0
     ) {
-      netFtPrices.push(row.net_ft_price);
+      referenceNetFt.push(row.reference_net_ft_price);
+    }
+    if (row.last_price !== null && row.last_price > 0) {
+      lastPrices.push(row.last_price);
     }
     if (row.district_id) districts.add(row.district_id);
   }
 
   return {
     count: rows.length,
-    totalPrice,
-    medianPrice: median(prices),
-    medianNetFtPrice: median(netFtPrices),
     districts: districts.size,
+    medianReferencePrice: median(referencePrices),
+    medianReferenceNetFtPrice: median(referenceNetFt),
+    medianLastPrice: median(lastPrices),
   };
 }
 
-export function activeTransactionFilterCount(
-  filters: TransactionFilters,
-): number {
+export function activeUnitFilterCount(filters: UnitFilters): number {
   let count = 0;
   if (filters.regionId || filters.subregionId || filters.districtId) count += 1;
   if (filters.from || filters.to) count += 1;
@@ -301,9 +298,9 @@ export function activeTransactionFilterCount(
   return count;
 }
 
-export interface TransactionState {
-  filters: TransactionFilters;
-  sortKey: TransactionSortKey;
+export interface UnitState {
+  filters: UnitFilters;
+  sortKey: UnitSortKey;
   direction: SortDirection;
 }
 
@@ -328,15 +325,14 @@ const UNIT_STATE_KEYS = [
   "udir",
 ] as const;
 
-export function transactionStateFromParams(search: string): TransactionState {
+function readSort(value: string | null): UnitSortKey {
+  if (!value) return "last_tx_date";
+  if ((SORT_KEYS as string[]).includes(value)) return value as UnitSortKey;
+  return LEGACY_SORTS[value] ?? "last_tx_date";
+}
+
+export function unitStateFromParams(search: string): UnitState {
   const params = new URLSearchParams(search);
-  const sortParam = params.get("usort");
-  const sortKey: TransactionSortKey =
-    sortParam && (SORT_KEYS as string[]).includes(sortParam)
-      ? (sortParam as TransactionSortKey)
-      : "date";
-  const direction: SortDirection =
-    params.get("udir") === "asc" ? "asc" : "desc";
   return {
     filters: {
       query: params.get("q") ?? "",
@@ -356,13 +352,13 @@ export function transactionStateFromParams(search: string): TransactionState {
       schoolNet: params.get("school") ?? "",
       maxBuildingAge: params.get("maxAge") ?? "",
     },
-    sortKey,
-    direction,
+    sortKey: readSort(params.get("usort")),
+    direction: params.get("udir") === "asc" ? "asc" : "desc",
   };
 }
 
-export function transactionStateToSearch(
-  state: TransactionState,
+export function unitStateToSearch(
+  state: UnitState,
   baseSearch = "",
 ): string {
   const params = new URLSearchParams(baseSearch);
@@ -385,8 +381,8 @@ export function transactionStateToSearch(
   if (filters.mtrLine) params.set("mtr", filters.mtrLine);
   if (filters.schoolNet) params.set("school", filters.schoolNet);
   if (filters.maxBuildingAge) params.set("maxAge", filters.maxBuildingAge);
-  // Defaults stay out of the URL: date, descending.
-  if (sortKey !== "date") params.set("usort", sortKey);
+  // Defaults stay out of the URL: latest sale, descending.
+  if (sortKey !== "last_tx_date") params.set("usort", sortKey);
   if (direction !== "desc") params.set("udir", direction);
 
   const query = params.toString();
@@ -394,21 +390,18 @@ export function transactionStateToSearch(
 }
 
 /**
- * Map the lexicon spec onto the unit view.
+ * Map the lexicon spec onto the Units view.
  *
- * The parser is shared; only the sort vocabulary differs. `most active` is an
- * estate metric (12-month transaction count), so it cannot order individual
- * sale rows — the adapter falls back to date and reports the substitution.
+ * Price slots become the **reference** basis, not the last sale. The parser is
+ * shared with estate search; only the application and sort vocabulary differ.
  */
-export function specToTransactionFilters(spec: NlSpec): {
-  state: TransactionState;
+export function specToUnitFilters(spec: NlSpec): {
+  state: UnitState;
   notes: string[];
 } {
   const notes: string[] = [];
-  let sortKey: TransactionSortKey = "date";
+  let sortKey: UnitSortKey = "last_tx_date";
   let direction: SortDirection = "desc";
-  // The default sort is implicit; only report the substitution when the user
-  // actually asked for the estate-only ordering.
   const sortRequested = spec.applied.some((slot) => slot.field === "Sort");
 
   switch (spec.sort) {
@@ -417,17 +410,17 @@ export function specToTransactionFilters(spec: NlSpec): {
       direction = "asc";
       break;
     case "latest_price":
-      // "Cheapest first" is the parser label; ascending price is the match.
-      sortKey = "price";
+      // "Cheapest first" means the lowest reference price.
+      sortKey = "reference_price";
       direction = "asc";
       break;
     case "latest_tx_date":
-      sortKey = "date";
+      sortKey = "last_tx_date";
       break;
     case "tx_count_12m":
       if (sortRequested) {
         notes.push(
-          "Most active (12 months) is an estate filter, so Units sorted by sale date",
+          "Most active (12 months) is an estate filter, so Units sorted by latest sale",
         );
       }
       break;

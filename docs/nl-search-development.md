@@ -570,11 +570,12 @@ seeing the numbers is too late.
   says so.
 - **The spec is target-agnostic; application is not.** Estate search applies only
   the static building attributes. Bedrooms, price, area and net-ft slots belong
-  to the Units view, where they filter actual sale rows, so the estate view
-  routes such a sentence instead of turning it back into a latest-sale proxy.
-  `specToState` maps the estate subset and `specToTransactionFilters` the unit
+  to the Units view, where they filter flat rows and price slots apply to the
+  comparable reference price, so the estate view routes such a sentence instead
+  of turning it back into a latest-sale proxy.
+  `specToState` maps the estate subset and `specToUnitFilters` the unit
   subset, which is why one parser and one student serve both grains. `most
-  active` is estate-only; Units discloses that it sorted by sale date instead.
+  active` is estate-only; Units discloses that it sorted by latest sale instead.
 - `shatn` resolves to the Sha Tin **district** (`301702`, with subregion `3017`
   filled in) while exact `Sha Tin` stops at the subregion `3017`; related rivals
   are excluded from the margin set, which is what produces the district.

@@ -324,11 +324,12 @@ VITE_FEATURE_NL_SEARCH=true npm run dev
 The frontend opens on a visual market overview with KPIs, a sale/rent pulse,
 a district league table, and a yield scatter. It also covers an estate
 directory and detail (natural-language queries, an RVD regional benchmark,
-price history and recent sales), a sold-unit search over the last 24 months,
-district trends with level/index/change views and comparisons, an estate map,
+price history and recent sales), a unit search over flats sold in the last 24
+months with comparable-based reference prices, district trends with
+level/index/change views and comparisons, an estate map,
 and the data catalogue. The two search views are deliberately separate: estates
-filter on static building attributes, while bedrooms, size and sold price
-filter actual unit transactions. The map clusters
+filter on static building attributes, while bedrooms, size and the reference
+budget filter flat rows. The map clusters
 nearby estates at low zoom and links selections with the estate list and
 drawer. See [`frontend/README.md`](frontend/README.md) and
 [`docs/deployment.md`](docs/deployment.md) for Cloudflare Pages/R2 setup.
@@ -464,8 +465,8 @@ serving contract is in [`docs/serving.md`](docs/serving.md).
    and final handoff. *(implemented; see PRs #24–#30 and the Phase 8 PR)*
 2. Phase 7: optional sample database. *(deferred)*
 3. Frontend v2: overview, estate directory and detail (price history, recent
-   sales, `?estate=` deep links), sold-unit search, district price trends, and
-   the estate map. *(implemented; see [`frontend/README.md`](frontend/README.md))*
+   sales, `?estate=` deep links), unit search with reference prices, district
+   price trends, and the estate map. *(implemented; see [`frontend/README.md`](frontend/README.md))*
 4. Add preview-origin CORS if preview deployments are needed. The refreshed
    snapshot is published and the frontend is deployed.
 5. Incremental crawls, monitoring, optional Parquet for external analytics, and
