@@ -18,12 +18,13 @@ from typing import Any, Optional, Sequence
 
 from catalog import DEFAULT_METADATA, DEFAULT_QUALITY, build_catalog
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 FILE_NAMES = {
     "overview": "overview.json",
     "district_monthly": "district_monthly.json.gz",
     "estate_summary": "estate_summary.json.gz",
     "transaction_recent": "transaction_recent.json.gz",
+    "unit_recent": "unit_recent.json.gz",
     "estate_monthly": "estate_monthly.json.gz",
     "district_bands": "district_price_bands.json.gz",
     "segment_summary": "segment_summary.json",
@@ -36,6 +37,7 @@ MART_TABLES = [
     "mart_district_monthly",
     "mart_estate_monthly",
     "mart_transaction_recent",
+    "mart_unit_recent",
     "mart_coverage",
     "mart_district_price_bands",
     "mart_segment_summary",
@@ -45,6 +47,7 @@ REQUIRED_MARTS = [
     "mart_district_monthly",
     "mart_estate_monthly",
     "mart_transaction_recent",
+    "mart_unit_recent",
     "mart_coverage",
     "mart_district_price_bands",
     "mart_segment_summary",
@@ -64,6 +67,27 @@ TRANSACTION_RECENT_COLUMNS = (
     "area",
     "net_area",
     "bedroom",
+)
+# One row per unit sold in the last 24 months. unit_id and building_id stay in
+# SQLite: the row is identified by position, and no floor/unit label is
+# published. reference_price is a comparable-based estimate, not a listing.
+UNIT_RECENT_COLUMNS = (
+    "estate_id",
+    "estate_name_en",
+    "district_id",
+    "district_name_en",
+    "net_area",
+    "bedroom",
+    "last_tx_date",
+    "last_price",
+    "last_net_ft_price",
+    "sale_count_24m",
+    "reference_price",
+    "reference_net_ft_price",
+    "reference_basis",
+    "comp_count",
+    "comp_from",
+    "comp_to",
 )
 
 
@@ -232,6 +256,23 @@ def build_snapshot(
             "mart_transaction_recent",
             TRANSACTION_RECENT_COLUMNS,
         )
+        unit_columns = table_columns(connection, "mart_unit_recent")
+        missing_unit_columns = [
+            column
+            for column in UNIT_RECENT_COLUMNS
+            if column not in unit_columns
+        ]
+        if missing_unit_columns:
+            raise RuntimeError(
+                "mart_unit_recent is missing columns: "
+                + ", ".join(missing_unit_columns)
+                + ". Run scripts/build_marts.py first."
+            )
+        unit_recent = fetch_rows(
+            connection,
+            "mart_unit_recent",
+            UNIT_RECENT_COLUMNS,
+        )
         coverage_rows = fetch_rows(connection, "mart_coverage")
         district_bands = fetch_rows(
             connection,
@@ -324,6 +365,10 @@ def build_snapshot(
     write_gzip_json(
         snapshot_dir / FILE_NAMES["transaction_recent"],
         clean_value(transaction_recent),
+    )
+    write_gzip_json(
+        snapshot_dir / FILE_NAMES["unit_recent"],
+        clean_value(unit_recent),
     )
     write_gzip_json(
         snapshot_dir / FILE_NAMES["coverage"],

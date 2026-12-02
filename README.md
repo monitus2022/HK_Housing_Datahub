@@ -23,9 +23,9 @@ a property portal, a government department, and Wikipedia:
   benchmark workbooks.
 - **Model** — one SQLite schema with idempotent upserts, additive migrations,
   and run metadata. Quality gates and coverage audits run read-only.
-- **Analyze** — seven materialized marts: estate summaries, district monthly
-  series, price bands, segment summaries, estate history, coverage, and recent
-  transactions.
+- **Analyze** — eight materialized marts: estate summaries, district monthly
+  series, price bands, segment summaries, estate history, coverage, recent
+  transactions, and the unit-grain summary with reference prices.
 - **Embed** — Chinese Wikipedia text is chunked and embedded in ChromaDB for
   retrieval-augmented use.
 - **Serve** — a versioned, immutable snapshot on R2 with a manifest contract,
