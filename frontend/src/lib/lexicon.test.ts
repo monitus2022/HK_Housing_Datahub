@@ -3,6 +3,7 @@ import {
   hintSpec,
   parseQuery,
   refineDirection,
+  specHasUnitSlots,
   specToState,
   warmEstateIndex,
   type NlParse,
@@ -879,7 +880,7 @@ describe("apply", () => {
     const spec = applied(parseQuery("TKO"));
     const state = specToState(spec);
     expect(state.query).toBe("");
-    expect(state.filters.bedrooms).toBe("");
+    expect(state.filters.mtrLine).toBe("");
     expect(state.filters.subregionId).toBe("2010");
     expect(state.sort).toBe("tx_count_12m");
   });
@@ -943,7 +944,8 @@ describe("estate names", () => {
     const spec = applied(parseQuery("太古城 兩房", { estates: ESTATES }));
     const state = specToState(spec);
     expect(state.query).toBe("太古城");
-    expect(state.filters.bedrooms).toBe("2");
+    // Bedrooms stay on the spec for the Units adapter; estate state is static.
+    expect(spec.filters.bedrooms).toBe("2");
   });
 
   it("says how many estates share a name", () => {
@@ -983,7 +985,6 @@ describe("estate names", () => {
     const state = specToState(spec);
     const restored = searchStateFromParams(searchStateToSearch(state));
     expect(restored.query).toBe("太古城");
-    expect(restored.filters.bedrooms).toBe("2");
   });
 
   it("rebuilds the index when the array identity changes", () => {
@@ -1075,10 +1076,11 @@ describe("new build", () => {
   });
 
   it("carries the age through the URL", () => {
-    const state = specToState(applied(parseQuery("new 2 bed")));
+    const spec = applied(parseQuery("new 2 bed"));
+    expect(spec.filters.bedrooms).toBe("2");
+    const state = specToState(spec);
     const restored = searchStateFromParams(searchStateToSearch(state));
     expect(restored.filters.maxBuildingAge).toBe("5");
-    expect(restored.filters.bedrooms).toBe("2");
   });
 });
 
@@ -1566,5 +1568,24 @@ describe("segmentation fixes from the random sample", () => {
     const spec = applied(parseQuery("校網41將軍澳綫"));
     expect(spec.filters.schoolNet).toBe("Kowloon City");
     expect(spec.filters.mtrLine).toBe("Tseung Kwan O Line");
+  });
+});
+
+
+describe("grain routing", () => {
+  it("marks unit slots so the estate view can hand the sentence to Units", () => {
+    expect(specHasUnitSlots(applied(parseQuery("兩房 沙田")))).toBe(true);
+    expect(specHasUnitSlots(applied(parseQuery("600萬以下 沙田")))).toBe(true);
+    expect(specHasUnitSlots(applied(parseQuery("500尺 沙田")))).toBe(true);
+    expect(specHasUnitSlots(applied(parseQuery("每尺一萬五以下 沙田")))).toBe(
+      true,
+    );
+    expect(specHasUnitSlots(applied(parseQuery("island line 沙田")))).toBe(
+      false,
+    );
+    expect(specHasUnitSlots(applied(parseQuery("new 沙田")))).toBe(false);
+    expect(
+      specHasUnitSlots(applied(parseQuery("太古城", { estates: ESTATES }))),
+    ).toBe(false);
   });
 });

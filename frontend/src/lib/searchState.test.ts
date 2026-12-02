@@ -7,23 +7,26 @@ import {
 } from "./searchState";
 
 describe("searchStateFromParams", () => {
-  it("reads query, sort, and filters", () => {
+  it("reads query, sort, and estate filters", () => {
     const state = searchStateFromParams(
-      "?q=park&sort=latest_price&district=D1&minPrice=5000000" +
-        "&maxNetFtPrice=20000&minNetArea=300&maxNetArea=800&bedrooms=3" +
-        "&mtr=Island%20Line&school=Net%2062",
+      "?q=park&sort=latest_price&district=D1" +
+        "&mtr=Island%20Line&school=Net%2062&maxAge=5",
     );
 
     expect(state.query).toBe("park");
     expect(state.sort).toBe("latest_price");
     expect(state.filters.districtId).toBe("D1");
-    expect(state.filters.minPrice).toBe("5000000");
-    expect(state.filters.maxNetFtPrice).toBe("20000");
-    expect(state.filters.minNetArea).toBe("300");
-    expect(state.filters.maxNetArea).toBe("800");
-    expect(state.filters.bedrooms).toBe("3");
     expect(state.filters.mtrLine).toBe("Island Line");
     expect(state.filters.schoolNet).toBe("Net 62");
+    expect(state.filters.maxBuildingAge).toBe("5");
+  });
+
+  it("ignores unit-only params", () => {
+    const state = searchStateFromParams(
+      "?minPrice=5000000&minNetArea=300&bedrooms=3&from=2025-01-01",
+    );
+
+    expect(state).toEqual(DEFAULT_SEARCH_STATE);
   });
 
   it("falls back to defaults for missing or invalid values", () => {
@@ -86,13 +89,6 @@ describe("searchStateToSearch", () => {
         filters: {
           ...DEFAULT_SEARCH_STATE.filters,
           districtId: "D1",
-          minPrice: "5000000",
-          maxPrice: "12000000",
-          minNetFtPrice: "8000",
-          maxNetFtPrice: "20000",
-          minNetArea: "300",
-          maxNetArea: "900",
-          bedrooms: "4+",
           schoolNet: "Net 62",
           mtrLine: "Island Line",
         },
@@ -105,13 +101,6 @@ describe("searchStateToSearch", () => {
     expect(params.get("q")).toBe("park");
     expect(params.get("sort")).toBe("latest_price");
     expect(params.get("district")).toBe("D1");
-    expect(params.get("minPrice")).toBe("5000000");
-    expect(params.get("bedrooms")).toBe("4+");
-    expect(params.get("maxPrice")).toBe("12000000");
-    expect(params.get("minNetFtPrice")).toBe("8000");
-    expect(params.get("maxNetFtPrice")).toBe("20000");
-    expect(params.get("minNetArea")).toBe("300");
-    expect(params.get("maxNetArea")).toBe("900");
     expect(params.get("school")).toBe("Net 62");
     expect(params.get("mtr")).toBe("Island Line");
   });
@@ -133,12 +122,14 @@ describe("searchStateToSearch", () => {
     expect(params.get("district")).toBe("100205");
   });
 
-  it("removes stale search params and keeps other state", () => {
+  it("removes its own stale params and leaves unit filters for the Units view", () => {
     const search = searchStateToSearch(
       DEFAULT_SEARCH_STATE,
       "?estate=E1&minPrice=1&bedrooms=2&mtr=Island%20Line",
     );
 
-    expect(search).toBe("?estate=E1");
+    // The estate view owns q/sort/region/subregion/district/mtr/school/maxAge.
+    // Unit params survive a tab switch so Units can restore them.
+    expect(search).toBe("?estate=E1&minPrice=1&bedrooms=2");
   });
 });

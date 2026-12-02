@@ -33,6 +33,34 @@ import {
 /** How many hints one parse may offer. */
 const HINT_LIMIT = 4;
 
+/**
+ * Every slot the sentence can set, across both search grains.
+ *
+ * The parser is target-agnostic: estate search applies the static attributes,
+ * unit search applies the rest. Keeping one filter shape here is what lets the
+ * same utterance drive either view without forking the parser.
+ */
+export interface NlFilters extends EstateFilters {
+  minPrice: string;
+  maxPrice: string;
+  minNetFtPrice: string;
+  maxNetFtPrice: string;
+  minNetArea: string;
+  maxNetArea: string;
+  bedrooms: string;
+}
+
+export const EMPTY_NL_FILTERS: NlFilters = {
+  ...EMPTY_ESTATE_FILTERS,
+  minPrice: "",
+  maxPrice: "",
+  minNetFtPrice: "",
+  maxNetFtPrice: "",
+  minNetArea: "",
+  maxNetArea: "",
+  bedrooms: "",
+};
+
 export interface NlSlot {
   /** Dimension name, e.g. "Area". */
   field: string;
@@ -66,7 +94,7 @@ export interface NlEstateMatch {
 }
 
 export interface NlSpec {
-  filters: EstateFilters;
+  filters: NlFilters;
   sort: SortKey;
   applied: NlSlot[];
   ignored: string[];
@@ -484,7 +512,7 @@ type PerFtPrice =
   | {
       kind: "price";
       rest: string;
-      patch: Partial<EstateFilters>;
+      patch: Partial<NlFilters>;
       label: string;
     }
   | { kind: "unsupported"; rest: string }
@@ -728,7 +756,7 @@ function takePerFtPrice(rest: string): PerFtPrice | null {
 /** "600萬以下", "五百萬以上", "500萬至800萬" -> a price patch. */
 function takeCjkPrice(
   rest: string,
-): { rest: string; patch: Partial<EstateFilters>; label: string } | null {
+): { rest: string; patch: Partial<NlFilters>; label: string } | null {
   // "500至700萬": the unit is written once, at the end of the range.
   const shared = consume(
     rest,
@@ -823,7 +851,7 @@ function toSquareFeet(raw: string, unit: string): string {
 /** "500-700 sq ft", "600呎以下", "50至70平方米" -> an area patch. */
 function takeArea(
   rest: string,
-): { rest: string; patch: Partial<EstateFilters>; label: string } | null {
+): { rest: string; patch: Partial<NlFilters>; label: string } | null {
   const range = consume(
     rest,
     new RegExp(
@@ -1043,7 +1071,7 @@ function leftoverWords(rest: string): string[] {
 
 function emptySpec(sort: SortKey): NlSpec {
   return {
-    filters: { ...EMPTY_ESTATE_FILTERS },
+    filters: { ...EMPTY_NL_FILTERS },
     sort,
     applied: [],
     ignored: [],
@@ -1295,7 +1323,7 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
   }
 
   const spec = emptySpec(DEFAULT_SEARCH_STATE.sort);
-  const patch: Partial<EstateFilters> = {};
+  const patch: Partial<NlFilters> = {};
   let rest = input;
   let location: PlaceOutcome | null = null;
   let direction: string | null = null;
@@ -1831,7 +1859,7 @@ export function parseQuery(text: string, options: NlOptions = {}): NlParse {
       .map((candidate) => hintFor(candidate));
   }
 
-  spec.filters = { ...EMPTY_ESTATE_FILTERS, ...patch };
+  spec.filters = { ...EMPTY_NL_FILTERS, ...patch };
   spec.unrecognised = leftovers.map(unfoldDots);
 
   // Band alternatives come after place hints, so a question stays first while
@@ -2016,6 +2044,35 @@ export function specToState(spec: NlSpec): SearchState {
     // new filter field.
     query: spec.estate?.name ?? "",
     sort: spec.sort,
-    filters: { ...spec.filters },
+    // Estate search only keeps the building attributes. Unit slots are either
+    // routed to the Units view before this is called, or disclosed as ignored.
+    filters: {
+      regionId: spec.filters.regionId,
+      subregionId: spec.filters.subregionId,
+      districtId: spec.filters.districtId,
+      mtrLine: spec.filters.mtrLine,
+      schoolNet: spec.filters.schoolNet,
+      maxBuildingAge: spec.filters.maxBuildingAge,
+    },
   };
+}
+
+/**
+ * True when the sentence set a slot that only a flat row can answer.
+ *
+ * Estate search calls this before applying a spec: a bedroom, price or area
+ * utterance belongs on the Units view, and applying it to estate cards would
+ * silently turn it into a latest-transaction proxy.
+ */
+export function specHasUnitSlots(spec: NlSpec): boolean {
+  const filters = spec.filters;
+  return Boolean(
+    filters.bedrooms ||
+      filters.minPrice ||
+      filters.maxPrice ||
+      filters.minNetFtPrice ||
+      filters.maxNetFtPrice ||
+      filters.minNetArea ||
+      filters.maxNetArea,
+  );
 }
