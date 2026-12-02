@@ -2,15 +2,23 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { EstateSummary } from "../types";
 import {
   filterEstates,
-  listDistricts,
   paginate,
   sortEstates,
   type SortKey,
 } from "../lib/estates";
 import {
+  districtsInScope,
+  REGIONS,
+  scopeForDistrict,
+  scopeLabel,
+  subregionById,
+  subregionsInRegion,
+} from "../lib/geo";
+import {
   activeFilterCount,
   listMtrLines,
   listSchoolNets,
+  supportsBuildingAge,
   EMPTY_ESTATE_FILTERS,
   type EstateFilters,
 } from "../lib/filters";
@@ -21,6 +29,15 @@ import {
   type SearchState,
 } from "../lib/searchState";
 import {
+  hintSpec,
+  parseQuery,
+  warmEstateIndex,
+  refineDirection,
+  specToState,
+  type NlHint,
+  type NlParse,
+} from "../lib/lexicon";
+import {
   formatCompactHkd,
   formatDate,
   formatHkd,
@@ -30,6 +47,33 @@ import { wikiUrl } from "../lib/wiki";
 import { isRowActivation } from "../lib/activation";
 
 const PAGE_SIZE = 25;
+
+/** Longest utterance the box accepts; the lexicon is not a chat window. */
+const NL_MAX_LENGTH = 120;
+
+const NL_ENABLED = import.meta.env.VITE_FEATURE_NL_SEARCH === "true";
+
+/**
+ * Builds the estate-name index while the browser is idle. A separate component
+ * so the flag-off build drops it, and the index builder, entirely: ~59 ms for
+ * 9,750 names is not work the non-NL build should ever do.
+ */
+function NlEstateWarmer({ estates }: { estates: EstateSummary[] }) {
+  useEffect(() => {
+    if (estates.length === 0) return;
+    if (typeof globalThis.requestIdleCallback === "function") {
+      const handle = globalThis.requestIdleCallback(() => warmEstateIndex(estates));
+      return () => {
+        if (typeof globalThis.cancelIdleCallback === "function") {
+          globalThis.cancelIdleCallback(handle);
+        }
+      };
+    }
+    const timer = setTimeout(() => warmEstateIndex(estates), 200);
+    return () => clearTimeout(timer);
+  }, [estates]);
+  return null;
+}
 
 interface Props {
   estates: EstateSummary[];
@@ -96,10 +140,23 @@ export function EstateSearch({ estates, onSelect }: Props) {
     searchStateFromParams(window.location.search),
   );
   const [page, setPage] = useState(1);
+  const [nlText, setNlText] = useState("");
+  const [nlParse, setNlParse] = useState<NlParse | null>(null);
   const deferredQuery = useDeferredValue(state.query);
   const { filters, sort } = state;
 
-  const districts = useMemo(() => listDistricts(estates), [estates]);
+  const subregionOptions = useMemo(
+    () => subregionsInRegion(filters.regionId),
+    [filters.regionId],
+  );
+  const districtOptions = useMemo(
+    () =>
+      districtsInScope({
+        regionId: filters.regionId,
+        subregionId: filters.subregionId,
+      }),
+    [filters.regionId, filters.subregionId],
+  );
   const mtrLines = useMemo(() => listMtrLines(estates), [estates]);
   const schoolNets = useMemo(() => listSchoolNets(estates), [estates]);
   const filterCount = activeFilterCount(filters);
@@ -112,6 +169,9 @@ export function EstateSearch({ estates, onSelect }: Props) {
       ),
     [estates],
   );
+  // A snapshot without first-occupation dates would make the age field return
+  // zero rows for any value, so it is hidden rather than misleading.
+  const supportsAge = useMemo(() => supportsBuildingAge(estates), [estates]);
   const effectiveFilters = supportsFilters ? filters : EMPTY_ESTATE_FILTERS;
   const filtered = useMemo(
     () => filterEstates(estates, deferredQuery, effectiveFilters),
@@ -136,6 +196,8 @@ export function EstateSearch({ estates, onSelect }: Props) {
 
   useEffect(() => {
     const handlePop = () => {
+      // Back/forward is a different query, so the previous disclosure is stale.
+      setNlParse(null);
       setState(searchStateFromParams(window.location.search));
     };
     window.addEventListener("popstate", handlePop);
@@ -147,6 +209,9 @@ export function EstateSearch({ estates, onSelect }: Props) {
   }, [deferredQuery, filters, sort]);
 
   const updateFilter = (patch: Partial<EstateFilters>) => {
+    // A manual edit is a new query, so the previous sentence's interpretation
+    // no longer describes what is on screen.
+    setNlParse(null);
     setState((current) => ({
       ...current,
       filters: { ...current.filters, ...patch },
@@ -154,15 +219,67 @@ export function EstateSearch({ estates, onSelect }: Props) {
   };
 
   const clearAll = () => {
+    setNlParse(null);
     setState(DEFAULT_SEARCH_STATE);
   };
 
+  const submitNl = (raw: string) => {
+    const text = raw.trim();
+    if (!text) return;
+    const parse = parseQuery(text, {
+      regionId: state.filters.regionId,
+      estates,
+    });
+    setNlText(text);
+    setNlParse(parse);
+    // Only a parsed spec replaces the query. A refusal or an unresolved
+    // sentence leaves the current result set untouched.
+    if (parse.spec && (parse.kind === "applied" || parse.kind === "ambiguous")) {
+      setState(specToState(parse.spec));
+    }
+  };
+
+  const applyHint = (hint: NlHint) => {
+    const current = nlParse?.spec;
+    if (!nlParse || !current) return;
+    // A direction without a region produced region-level hints. Re-parsing the
+    // same sentence with the chosen region turns "east" into East Kowloon
+    // instead of silently applying all of Kowloon. Subregion hints are already
+    // the answer, so they apply directly.
+    if (hint.kind === "place" && hint.level === "region" && nlParse.direction) {
+      const refined = refineDirection(nlParse, hint.scope.regionId, {
+        estates,
+      });
+      if (refined.spec) {
+        setNlParse(refined);
+        setState(specToState(refined.spec));
+        return;
+      }
+    }
+    const next = hintSpec(current, hint);
+    // Answering the place question leaves the band hints; choosing a band leaves
+    // the place question open.
+    const stillAsking =
+      nlParse.kind === "ambiguous" &&
+      next.hints.some((item) => item.kind === "place");
+    setState(specToState(next));
+    setNlParse({
+      ...nlParse,
+      kind: stillAsking ? "ambiguous" : "applied",
+      question: stillAsking ? nlParse.question : null,
+      spec: next,
+    });
+  };
+
   const chips: { label: string; clear: () => void }[] = [];
-  if (filters.districtId) {
-    const district = districts.find((item) => item.id === filters.districtId);
+  if (filters.regionId || filters.subregionId || filters.districtId) {
     chips.push({
-      label: district?.nameEn ?? filters.districtId,
-      clear: () => updateFilter({ districtId: "" }),
+      label: scopeLabel(filters),
+      // One chip for one cascade: the label shows the most specific level, and
+      // clearing it returns to all estates rather than silently falling back
+      // to a parent that the district selection derived.
+      clear: () =>
+        updateFilter({ regionId: "", subregionId: "", districtId: "" }),
     });
   }
   if (filters.minPrice || filters.maxPrice) {
@@ -202,6 +319,12 @@ export function EstateSearch({ estates, onSelect }: Props) {
       clear: () => updateFilter({ bedrooms: "" }),
     });
   }
+  if (filters.maxBuildingAge) {
+    chips.push({
+      label: `Built ≤ ${filters.maxBuildingAge} yr`,
+      clear: () => updateFilter({ maxBuildingAge: "" }),
+    });
+  }
   if (filters.mtrLine) {
     chips.push({
       label: filters.mtrLine,
@@ -222,8 +345,9 @@ export function EstateSearch({ estates, onSelect }: Props) {
           <p className="eyebrow">Explore</p>
           <h2>Estate search</h2>
           <p className="muted">
-            Search by name, district, price, size, MTR line, or school net,
-            then open an estate for its price history and recent transactions.
+            Search by name, region, subregion, district, price, size, MTR line,
+            or school net, then open an estate for its price history and recent
+            transactions.
           </p>
         </div>
         <p className="result-count">
@@ -231,35 +355,189 @@ export function EstateSearch({ estates, onSelect }: Props) {
         </p>
       </div>
 
+      {NL_ENABLED ? <NlEstateWarmer estates={estates} /> : null}
+      {NL_ENABLED ? (
+        <form
+          className="nl-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitNl(nlText);
+          }}
+        >
+          <label className="field field-grow">
+            <span>Describe a search</span>
+            <input
+              type="text"
+              value={nlText}
+              maxLength={NL_MAX_LENGTH}
+              onChange={(event) => setNlText(event.target.value)}
+              placeholder="e.g. 2 bedroom flat in TKO"
+              autoComplete="off"
+              aria-describedby="nl-help"
+            />
+          </label>
+          <button
+            type="submit"
+            className="button"
+            disabled={!nlText.trim()}
+          >
+            Apply
+          </button>
+          <p className="nl-help" id="nl-help">
+            One sentence, one search. It runs in your browser, and anything it
+            cannot use is listed below rather than guessed.
+          </p>
+        </form>
+      ) : null}
+
+      {NL_ENABLED && nlParse ? (
+        <div className="nl-result" role="status">
+          {nlParse.kind === "refused" ? (
+            <p className="nl-note nl-note-warn">
+              “{nlParse.term}” is outside Hong Kong’s housing market, so nothing
+              was applied.
+            </p>
+          ) : null}
+          {nlParse.kind === "unresolved" ? (
+            <p className="nl-note nl-note-warn">
+              No filter could be read from that sentence
+              {nlParse.term ? ` (“${nlParse.term}”)` : ""}, so nothing changed.
+            </p>
+          ) : null}
+          {nlParse.spec && nlParse.spec.hints.length > 0 ? (
+            <div className="nl-note">
+              <p>
+                {nlParse.kind === "ambiguous" && nlParse.question
+                  ? nlParse.question
+                  : "Different size?"}
+              </p>
+              <div className="nl-hints">
+                {nlParse.spec.hints.map((hint) => (
+                  <button
+                    key={`${hint.level}-${hint.label}-${hint.detail}`}
+                    type="button"
+                    className="nl-hint"
+                    onClick={() => applyHint(hint)}
+                  >
+                    {hint.label} <span>{hint.detail}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {nlParse.spec && nlParse.spec.applied.length > 0 ? (
+            <p className="nl-note">
+              Interpreted as:{" "}
+              {nlParse.spec.applied.map((slot, index) => (
+                <span key={`${slot.field}-${index}`}>
+                  {index > 0 ? " · " : ""}
+                  {slot.field}: {slot.value}
+                  {slot.defaulted ? " (default)" : ""}
+                </span>
+              ))}
+            </p>
+          ) : null}
+          {nlParse.spec && nlParse.spec.ignored.length > 0 ? (
+            <p className="nl-note">
+              Ignored: {nlParse.spec.ignored.join("; ")}
+            </p>
+          ) : null}
+          {nlParse.spec && nlParse.spec.unrecognised.length > 0 ? (
+            <p className="nl-note">
+              Unrecognised: {nlParse.spec.unrecognised.join(", ")}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="controls">
         <label className="field field-grow">
           <span>Search</span>
           <input
             type="search"
             value={state.query}
-            onChange={(event) =>
+            onChange={(event) => {
+              setNlParse(null);
               setState((current) => ({
                 ...current,
                 query: event.target.value,
-              }))
-            }
+              }));
+            }}
             placeholder="Estate, district, or estate ID"
             autoComplete="off"
           />
         </label>
         <label className="field">
+          <span>Region</span>
+          <select
+            value={filters.regionId}
+            onChange={(event) =>
+              updateFilter({
+                regionId: event.target.value,
+                subregionId: "",
+                districtId: "",
+              })
+            }
+          >
+            <option value="">All regions</option>
+            {REGIONS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.en}
+                {item.zh ? ` · ${item.zh}` : ""} (
+                {formatNumber(item.estates)})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Subregion</span>
+          <select
+            value={filters.subregionId}
+            onChange={(event) => {
+              const value = event.target.value;
+              // Mirror the district handler: a subregion fills its region so
+              // the cascade and the URL agree before and after a reload.
+              updateFilter({
+                subregionId: value,
+                districtId: "",
+                regionId: value
+                  ? (subregionById(value)?.regionId ?? "")
+                  : filters.regionId,
+              });
+            }}
+          >
+            <option value="">All subregions</option>
+            {subregionOptions.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.en}
+                {item.zh ? ` · ${item.zh}` : ""} (
+                {formatNumber(item.estates)})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
           <span>District</span>
           <select
             value={filters.districtId}
-            onChange={(event) =>
-              updateFilter({ districtId: event.target.value })
-            }
+            onChange={(event) => {
+              const value = event.target.value;
+              // Picking a district fills its parents so the cascade never
+              // shows "All regions" above a chosen district.
+              const scope = scopeForDistrict(value);
+              updateFilter({
+                districtId: value,
+                regionId: scope?.regionId ?? filters.regionId,
+                subregionId: scope?.subregionId ?? filters.subregionId,
+              });
+            }}
           >
             <option value="">All districts</option>
-            {districts.map((item) => (
+            {districtOptions.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.nameEn}
-                {item.nameZh ? ` · ${item.nameZh}` : ""}
+                {item.en}
+                {item.zh ? ` · ${item.zh}` : ""} (
+                {formatNumber(item.estates)})
               </option>
             ))}
           </select>
@@ -268,12 +546,13 @@ export function EstateSearch({ estates, onSelect }: Props) {
           <span>Sort</span>
           <select
             value={sort}
-            onChange={(event) =>
+            onChange={(event) => {
+              setNlParse(null);
               setState((current) => ({
                 ...current,
                 sort: event.target.value as SortKey,
-              }))
-            }
+              }));
+            }}
           >
             {SORT_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -362,6 +641,20 @@ export function EstateSearch({ estates, onSelect }: Props) {
               }
             />
           </label>
+          {supportsAge ? (
+            <label className="field">
+              <span>Max building age (years)</span>
+              <input
+                type="number"
+                min="0"
+                inputMode="numeric"
+                value={filters.maxBuildingAge}
+                onChange={(event) =>
+                  updateFilter({ maxBuildingAge: event.target.value })
+                }
+              />
+            </label>
+          ) : null}
           <label className="field">
             <span>Bedrooms (latest)</span>
             <select

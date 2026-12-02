@@ -48,11 +48,17 @@ a property portal, a government department, and Wikipedia:
 - **Charts that answer questions**: sale/rent pulse, district league, yield
   scatter, price percentiles and segment comparisons, multi-district trends,
   and RVD classes plotted on one axis instead of behind a dropdown.
+- **Ask in a sentence**: a browser-side parser maps `兩房 600萬以下 沙田` or
+  `under 15k per sq ft` onto the same filters, applies nothing silently, and
+  lists every ignored term. It is deterministic, ships in the static bundle,
+  and makes no per-request model call.
 - **Auditable by construction**: every snapshot carries its build ID,
   data-through dates, row counts, and catalogue, and the frontend degrades
   cleanly when a file is missing or an older schema is served.
 - **Tested offline**: fixture-based crawler tests, mart and snapshot tests, and
   frontend helper tests run without network access or cloud credentials.
+
+![Natural-language estate search: one sentence, three applied filters, and every inferred term named](docs/assets/nl-search-applied.png)
 
 The estate drawer shows an RVD benchmark for the estate's region and
 saleable-area class — explicitly labelled as an official aggregate, not the
@@ -312,13 +318,14 @@ python scripts/serve_snapshot.py --snapshot-dir data/serving/{build_id} --port 8
 # Terminal 2
 cd frontend
 echo 'VITE_DASHBOARD_BASE_URL=http://localhost:8787' > .env.local
-npm run dev
+VITE_FEATURE_NL_SEARCH=true npm run dev
 ```
 
 The frontend opens on a visual market overview with KPIs, a sale/rent pulse,
 a district league table, and a yield scatter. It also covers estate search and
-detail (including an RVD regional benchmark, price history, and recent
-transactions), district trends with level/index/change views and comparisons,
+detail (including natural-language queries, an RVD regional benchmark, price
+history, and recent transactions), district trends with level/index/change views
+and comparisons,
 an estate map, recent transactions, and the data catalogue. The map clusters
 nearby estates at low zoom and links selections with the estate list and
 drawer. See [`frontend/README.md`](frontend/README.md) and
@@ -392,11 +399,16 @@ make test
 make lint
 make quality
 make marts
+make geo
+make geo-check
+make gazetteer
+make gazetteer-check
+make nl-dataset
 make publish-dry
 make frontend-check
 ```
 
-`tests/` contains the backend test suite (118 collected): upserts, run
+`tests/` contains the backend test suite (141 collected): upserts, run
 metadata, quality checks, response-model parsing, table mapping,
 duplicate-input dedupe, synthetic mart builds, serving manifest/publish
 planning, catalogue generation and drift guards, wiki-title fallback, and

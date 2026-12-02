@@ -34,11 +34,14 @@ The two are connected by the build-time `VITE_DASHBOARD_BASE_URL` value.
    publicly readable from `https://hk-housing-datahub.monitus.org`.
 2. **R2 CORS** — verified: `https://hk-housing.monitus.org` is allowed for
    `GET`/`HEAD`, with the response headers exposed.
-3. **Pages environment variable** — set
+3. **Pages environment variables** — set
    `VITE_DASHBOARD_BASE_URL=https://hk-housing-datahub.monitus.org` for both
-   Production and Preview.
-4. **Redeploy** — Vite bakes the variable at build time; changing it does not
-   update an existing bundle.
+   Production and Preview. `VITE_FEATURE_NL_SEARCH=true` is already in
+   `frontend/.env.production`; set it to `false` in Pages to disable natural-language
+   search without a code change.
+4. **Redeploy** — Vite bakes these variables at build time; changing one does not
+   update an existing bundle. The Pages production branch is `main`, so promote
+   `dev` to `main` (a human action) before expecting the NL feature live.
 
 ## Cloudflare Pages settings
 
@@ -52,6 +55,7 @@ The two are connected by the build-time `VITE_DASHBOARD_BASE_URL` value.
 | Build output directory | `dist` |
 | Node version | `22` (`NODE_VERSION=22`) |
 | Environment variable | `VITE_DASHBOARD_BASE_URL=https://hk-housing-datahub.monitus.org` |
+| Feature flag | `VITE_FEATURE_NL_SEARCH=true` (default in `frontend/.env.production`) |
 
 A trailing slash is tolerated. Set `VITE_DASHBOARD_BASE_URL` for **Production**
 and **Preview**; Vite bakes it into the bundle at build time, so changing it
